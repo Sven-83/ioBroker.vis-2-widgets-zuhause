@@ -163,11 +163,11 @@ describe('weihnacht', () => {
 
     describe('tileOrder', () => {
         it('tree only in season', () => {
-            assert.deepEqual(tileOrder([true, true, true, true], [true, true, true, false]), [0, 1, 2]);
-            assert.deepEqual(tileOrder([true, true, true, true], [false, false, false, true]), [0, 1, 2, 3]);
+            assert.deepEqual(tileOrder([true, true, true], [true, true, false]), [0, 1]);
+            assert.deepEqual(tileOrder([true, true, true], [false, false, true]), [0, 1, 2]);
         });
         it('circuits without a switch are left out', () => {
-            assert.deepEqual(tileOrder([true, false, true, false], [true, true, true, true]), [0, 2]);
+            assert.deepEqual(tileOrder([false, true, false], [true, true, true]), [1]);
         });
     });
 });

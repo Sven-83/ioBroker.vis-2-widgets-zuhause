@@ -37,12 +37,11 @@ const LONG_PRESS_MS = 500;
 const CHANGE_MS = 3000;
 const HOLD_AFTER_TAP_MS = 3000;
 const DATA = ['laufzeiten', 'hand', 'handBis', 'nachtTimer', 'naechsterStart'] as const;
-const OID_FIELD = ['oidStern', 'oidRentier', 'oidLichterkette', 'oidBaum'] as const;
+const OID_FIELD = ['oidRentier', 'oidLichterkette', 'oidBaum'] as const;
 const none = (): boolean[] => KREISE.map(() => false);
 
 interface WeihnachtRxData {
     basis: string;
-    oidStern: string;
     oidRentier: string;
     oidLichterkette: string;
     oidBaum: string;
@@ -119,7 +118,6 @@ export default class ZuhauseWeihnacht extends (window.visRxWidget as typeof VisR
                             tooltip: 'weihnacht_base_tip',
                             default: '0_userdata.0.weihnachten',
                         },
-                        { name: 'oidStern', type: 'id', label: 'weihnacht_stern' },
                         { name: 'oidRentier', type: 'id', label: 'weihnacht_rentier' },
                         { name: 'oidLichterkette', type: 'id', label: 'weihnacht_lichterkette' },
                         { name: 'oidBaum', type: 'id', label: 'weihnacht_baum', tooltip: 'weihnacht_baum_tip' },
@@ -587,7 +585,7 @@ export default class ZuhauseWeihnacht extends (window.visRxWidget as typeof VisR
                 ),
             };
         });
-        // the stern, reindeer and fairy lights always have a row; the tree only with its switch data point
+        // the reindeer and fairy lights always have a row; the tree only with its switch data point
         const kreise = all.filter((c, i) => !KREISE[i].seasonal || this.configured(i));
 
         return (

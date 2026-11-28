@@ -1,5 +1,5 @@
 /*
- * Christmas lights (star, reindeer, fairy lights, tree): pure helpers for the widget ZuhauseWeihnacht.
+ * Christmas lights (reindeer, fairy lights with the star, tree): pure helpers for the widget ZuhauseWeihnacht.
  * The run times are written as JSON to <basis>.<kreis>.laufzeiten; the ioBroker script
  * "weihnachten" switches the lamps and confirms the JSON normalised (ack). The rules here mirror
  * that script (Sven, 15.11.2026): no end -> 23:00, never over midnight, start fixed or sunset ± min.
@@ -11,15 +11,15 @@ export const SUN_STEP = 5;
 export const DAYS = ['Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa', 'So'] as const;
 export const DAY_NAMES = ['Montag', 'Dienstag', 'Mittwoch', 'Donnerstag', 'Freitag', 'Samstag', 'Sonntag'] as const;
 
-export type KreisKey = 'stern' | 'rentier' | 'lichterkette' | 'baum';
+// the star hangs on the fairy lights circuit since 28.11.2026 (Sven): no circuit of its own
+export type KreisKey = 'rentier' | 'lichterkette' | 'baum';
 /**
  * seasonal = only in season (switch "Saison" in the popup, data point <basis>.<kreis>.saison):
  * out of season the circuit is not in the picture change of the tile and its run times rest.
  */
 export const KREISE: { key: KreisKey; name: string; short: string; seasonal?: boolean }[] = [
-    { key: 'stern', name: 'Stern', short: 'Stern' },
     { key: 'rentier', name: 'Rentier', short: 'Rentier' },
-    { key: 'lichterkette', name: 'Lichterkette', short: 'Lichterk.' },
+    { key: 'lichterkette', name: 'Stern + Lichterkette', short: 'Stern/Kette' },
     { key: 'baum', name: 'Baum', short: 'Baum', seasonal: true },
 ];
 

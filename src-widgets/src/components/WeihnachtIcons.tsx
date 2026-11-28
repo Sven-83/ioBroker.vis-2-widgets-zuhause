@@ -1,12 +1,11 @@
 /*
- * Icons of the Christmas lights: star, reindeer, fairy lights, tree (34 x 30, line style of the other tiles).
+ * Icons of the Christmas lights: reindeer, fairy lights (with the star since 28.11.2026), tree (34 x 30, line style of the other tiles).
  * "on" fills them and starts the animations (twinkle, nod, blinking bulbs).
  */
 import React from 'react';
 
 import type { KreisKey } from '../lib/weihnacht';
 
-const STAR = 'M17 3.5l3.4 7 7.6 1-5.5 5.3 1.4 7.6L17 20.8l-6.9 3.6 1.4-7.6L6 11.5l7.6-1z';
 const BULBS: [number, number][] = [
     [5, 9.6],
     [10.5, 11.2],
@@ -78,31 +77,6 @@ export function KreisIcon({
     on: boolean;
     size?: number;
 }): React.JSX.Element {
-    if (kreis === 'stern') {
-        return (
-            <svg
-                {...svgProps(size)}
-                strokeWidth={1.8}
-            >
-                <path
-                    d={STAR}
-                    fill={on ? 'rgba(255,255,255,.55)' : 'none'}
-                />
-                <path
-                    className="zh-wn-tw"
-                    d="M29 3v4M27 5h4"
-                />
-                <path
-                    className="zh-wn-tw zh-wn-tw2"
-                    d="M5 21v3M3.5 22.5h3"
-                />
-                <path
-                    className="zh-wn-tw zh-wn-tw3"
-                    d="M30 22v3M28.5 23.5h3"
-                />
-            </svg>
-        );
-    }
     if (kreis === 'rentier') {
         return (
             <svg
@@ -168,20 +142,29 @@ export function KreisIcon({
             {...svgProps(size)}
             strokeWidth={1.6}
         >
-            <path d="M1.5 5c5 7 10 7 15.5 3s10.5-4 15.5 3" />
-            {BULBS.map(([x, y], i) => (
-                <React.Fragment key={x}>
-                    <path d={`M${x} ${y}v2.2`} />
-                    <ellipse
-                        className="zh-wn-bulb"
-                        cx={x}
-                        cy={y + 5.4}
-                        rx={2.3}
-                        ry={3.2}
-                        fill={on ? BULB_FILL[i] : 'none'}
-                    />
-                </React.Fragment>
-            ))}
+            {/* the star hangs on the fairy lights circuit since 28.11.2026 */}
+            <path
+                className="zh-wn-tw"
+                d="M17 .4l1.5 3 3.3.5-2.4 2.3.6 3.3-3-1.6-3 1.6.6-3.3-2.4-2.3 3.3-.5z"
+                fill={on ? '#ffe08a' : 'none'}
+                strokeWidth={1.3}
+            />
+            <g transform="translate(0 8)">
+                <path d="M1.5 5c5 7 10 7 15.5 3s10.5-4 15.5 3" />
+                {BULBS.map(([x, y], i) => (
+                    <React.Fragment key={x}>
+                        <path d={`M${x} ${y}v2.2`} />
+                        <ellipse
+                            className="zh-wn-bulb"
+                            cx={x}
+                            cy={y + 5.4}
+                            rx={2.3}
+                            ry={3.2}
+                            fill={on ? BULB_FILL[i] : 'none'}
+                        />
+                    </React.Fragment>
+                ))}
+            </g>
         </svg>
     );
 }
@@ -189,16 +172,6 @@ export function KreisIcon({
 /** small filled symbols for the badge row top right and the circuit selector */
 export function MiniIcon({ kreis, size = 13 }: { kreis: KreisKey; size?: number }): React.JSX.Element {
     const common = { viewBox: '0 0 16 16', width: size, height: size, 'aria-hidden': true as const };
-    if (kreis === 'stern') {
-        return (
-            <svg {...common}>
-                <path
-                    d="M8 1.2l2 4.1 4.5.6-3.3 3.1.8 4.5L8 11.4l-4 2.1.8-4.5L1.5 5.9 6 5.3z"
-                    fill="currentColor"
-                />
-            </svg>
-        );
-    }
     if (kreis === 'baum') {
         return (
             <svg {...common}>
