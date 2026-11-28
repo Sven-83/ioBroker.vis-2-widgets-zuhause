@@ -8,6 +8,7 @@ import React from 'react';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
+import { SEITE_EVENT, type SeiteWunsch, offenerWunsch } from '../lib/sprung';
 import { ensureStyles, fonts, v } from '../lib/theme';
 import {
     PREFIX,
@@ -74,11 +75,19 @@ export default class ZuhauseSeiten extends (window.visRxWidget as typeof VisRxWi
         ensureStyles();
         window.addEventListener(TAB_EVENT, this.onTab);
         window.addEventListener(STARTSEITE_EVENT, this.onStartseite);
+        window.addEventListener(SEITE_EVENT, this.onWunsch);
+        // a tile jumped here (menu entry just opened): show the wanted tab at once
+        const start = this.state.rxData.ansicht || '';
+        const nach = !this.props.editMode && start ? offenerWunsch(start) : null;
+        if (nach) {
+            this.setState({ zhAktuell: nach === start ? '' : nach });
+        }
     }
 
     componentWillUnmount(): void {
         window.removeEventListener(TAB_EVENT, this.onTab);
         window.removeEventListener(STARTSEITE_EVENT, this.onStartseite);
+        window.removeEventListener(SEITE_EVENT, this.onWunsch);
         super.componentWillUnmount();
     }
 
@@ -95,6 +104,17 @@ export default class ZuhauseSeiten extends (window.visRxWidget as typeof VisRxWi
             e.preventDefault();
             this.setState({ zhAktuell: next });
         }
+    };
+
+    /** A tile asks for a tab of this widget (identified by the start view) */
+    private onWunsch = (e: Event): void => {
+        const w = (e as CustomEvent<SeiteWunsch>).detail;
+        const start = this.state.rxData.ansicht || '';
+        if (this.props.editMode || !w?.nach || !start || w.start !== start) {
+            return;
+        }
+        e.preventDefault();
+        this.setState({ zhAktuell: w.nach === start ? '' : w.nach });
     };
 
     /** Return after inactivity: report a tab other than the start view and, if asked, go back to it */

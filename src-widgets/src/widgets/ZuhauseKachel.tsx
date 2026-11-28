@@ -37,6 +37,7 @@ import {
     tileLook,
 } from '../lib/model';
 import { invertedIds, isInverted, readValue, writeTarget } from '../lib/oid';
+import { sprungHash, sprungSeite, wuenscheSeite } from '../lib/sprung';
 import { ensureStyles, v } from '../lib/theme';
 import { MOTION_FIELDS, PIN_DEFAULTS, PREFIX, SET_INFO, motionAllowed, motionClass, requestPin } from '../lib/vis';
 import { StateWatcher } from '../lib/watch';
@@ -52,6 +53,7 @@ const ID_FIELDS = [
     'badgeLicht',
     'oidEmpfang',
     'oidBatterie',
+    'oidSprungAlt',
     'oidScharfKreisA',
     'oidAuswahlKreisA',
     'oidScharfKreisB',
@@ -90,6 +92,12 @@ interface KachelRxData {
     popupBreite: number;
     popupHoehe: number;
     popupSchliessen: number;
+    sprungMenue: string;
+    sprungSeite: string;
+    sprungSeiteAlt: string;
+    oidSprungAlt: string;
+    sprungJaegerAnsicht: string;
+    sprungJaegerWidget: string;
     badgeSchloss: string;
     badgeCo2: string;
     badgeLicht: string;
@@ -348,6 +356,41 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                         },
                     ],
                 },
+                {
+                    name: 'sprung',
+                    label: 'group_jump',
+                    fields: [
+                        { name: 'sprungMenue', type: 'text', label: 'jump_menu', tooltip: 'jump_menu_tip' },
+                        {
+                            name: 'sprungSeite',
+                            type: 'select-views',
+                            label: 'jump_page',
+                            tooltip: 'jump_page_tip',
+                            multiple: false,
+                        },
+                        {
+                            name: 'sprungSeiteAlt',
+                            type: 'select-views',
+                            label: 'jump_page_alt',
+                            tooltip: 'jump_page_alt_tip',
+                            multiple: false,
+                        },
+                        { name: 'oidSprungAlt', type: 'id', label: 'jump_oid_alt', tooltip: 'jump_oid_alt_tip' },
+                        {
+                            name: 'sprungJaegerAnsicht',
+                            type: 'text',
+                            label: 'jump_jaeger_view',
+                            tooltip: 'jump_jaeger_tip',
+                            default: 'Hauptseite',
+                        },
+                        {
+                            name: 'sprungJaegerWidget',
+                            type: 'text',
+                            label: 'jump_jaeger_widget',
+                            tooltip: 'jump_jaeger_tip',
+                        },
+                    ],
+                },
                 { name: 'motion', label: 'group_animation', fields: MOTION_FIELDS },
             ],
             visDefaultStyle: { width: TILE_BASE, height: TILE_BASE },
@@ -484,9 +527,34 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                 this.openPin();
                 break;
             default:
+                this.jump();
                 break;
         }
     };
+
+    /** Tile without own tap action: open the menu entry of the Jäger frame and the tab with something going on */
+    private jump(): void {
+        const d = this.state.rxData;
+        const hash = sprungHash(
+            window.location.hash,
+            d.sprungMenue || '',
+            d.sprungJaegerAnsicht || 'Hauptseite',
+            d.sprungJaegerWidget || '',
+        );
+        if (!hash) {
+            return;
+        }
+        const typ = asTileType(d.typ);
+        const seite = d.sprungSeite || '';
+        if (seite) {
+            const eigen = isWarning(typ, this.on, !!d.warnBei);
+            const alt = !!d.oidSprungAlt && isOn(this.val(d.oidSprungAlt));
+            wuenscheSeite({ start: seite, nach: sprungSeite(eigen, alt, seite, d.sprungSeiteAlt || '') });
+        }
+        if (window.location.hash !== hash) {
+            window.location.hash = hash;
+        }
+    }
 
     private openPin(): void {
         const ziel = this.state.rxData.pinZiel || 'alarm';
@@ -633,7 +701,7 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         const klasse = d.geraeteklasse || 'geraet';
 
         const label = alarm ? d.alarmText || 'ALARM' : warn ? d.labelWarnung || d.label : d.label;
-        const clickable = !this.props.editMode && (tapAction(typ, on) !== 'none' || !!d.popupView);
+        const clickable = !this.props.editMode && (tapAction(typ, on) !== 'none' || !!d.popupView || !!d.sprungMenue);
         const isStatusType = typ === 'status' || typ === 'status-warnung' || (typ === 'status-aus' && !on);
         const dots: string[] = [];
         if (d.badgeCo2 && isOn(this.val(d.badgeCo2))) {

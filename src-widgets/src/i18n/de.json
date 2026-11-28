@@ -231,5 +231,17 @@
     "back_dim_tip": "Nach der Wartezeit ohne Berührung; braucht in Fully die JavaScript-Schnittstelle, Berührung oder Bewegung weckt",
     "back_dim_level": "Helligkeit gedimmt (%)",
     "back_wake_level": "Helligkeit wach (%)",
-    "back_wake_level_tip": "Beim Aufwecken und nach dem Laden der Seite; 100 % = 255"
+    "back_wake_level_tip": "Beim Aufwecken und nach dem Laden der Seite; 100 % = 255",
+    "group_jump": "Sprung (Tippen)",
+    "jump_menu": "Menüpunkt",
+    "jump_menu_tip": "Name des Jäger-Menüpunkts, den ein Tippen öffnet (nur Kacheln ohne eigene Tipp-Aktion)",
+    "jump_page": "Reiter (Start)",
+    "jump_page_tip": "Startansicht des Seiten-Wechsels in diesem Menüpunkt; wird geöffnet, wenn die Kachel selbst warnt oder sonst nichts los ist",
+    "jump_page_alt": "Reiter (anderer)",
+    "jump_page_alt_tip": "Wird geöffnet, wenn nur der Datenpunkt unten aktiv ist",
+    "jump_oid_alt": "Aktiv für anderen Reiter",
+    "jump_oid_alt_tip": "true = auf dem anderen Reiter ist etwas los",
+    "jump_jaeger_view": "Jäger-Ansicht",
+    "jump_jaeger_widget": "Jäger-Widget-ID",
+    "jump_jaeger_tip": "Nur nötig, wenn die Adresse keinen Pfad hat (sonst aus der Adresse)"
 }
