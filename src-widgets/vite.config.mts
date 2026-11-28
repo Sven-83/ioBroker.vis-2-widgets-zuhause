@@ -35,6 +35,7 @@ export default {
                 './ZuhauseHeizung': './src/widgets/ZuhauseHeizung',
                 './ZuhauseAquarium': './src/widgets/ZuhauseAquarium',
                 './ZuhauseRuecksprung': './src/widgets/ZuhauseRuecksprung',
+                './ZuhauseSpuelmaschine': './src/widgets/ZuhauseSpuelmaschine',
                 './translations': './src/translations',
             },
             remotes: {},
