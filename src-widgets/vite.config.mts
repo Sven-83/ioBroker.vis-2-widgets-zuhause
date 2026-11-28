@@ -36,6 +36,7 @@ export default {
                 './ZuhauseAquarium': './src/widgets/ZuhauseAquarium',
                 './ZuhauseRuecksprung': './src/widgets/ZuhauseRuecksprung',
                 './ZuhauseSpuelmaschine': './src/widgets/ZuhauseSpuelmaschine',
+                './ZuhauseBackofen': './src/widgets/ZuhauseBackofen',
                 './translations': './src/translations',
             },
             remotes: {},
