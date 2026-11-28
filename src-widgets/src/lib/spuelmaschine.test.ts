@@ -6,6 +6,8 @@ import {
     activeOptions,
     enumTail,
     fmtDuration,
+    fmtWhen,
+    plannedEnd,
     phase,
     phaseActive,
     phaseDot,
@@ -115,5 +117,25 @@ describe('spuelmaschine', () => {
         });
         it('off', () => assert.deepEqual(tileSub('aus', {}), { pre: '', value: 'aus' }));
         it('offline: nothing (the wlan badge says it)', () => assert.equal(tileSub('offline', {}), null));
+    });
+
+    describe('fmtWhen', () => {
+        const now = new Date(2026, 10, 28, 20, 35).getTime();
+        it('today', () => assert.equal(fmtWhen(new Date(2026, 10, 28, 13, 19).getTime(), now), '13:19'));
+        it('yesterday', () => assert.equal(fmtWhen(new Date(2026, 10, 27, 22, 5).getTime(), now), 'gestern 22:05'));
+        it('this week', () => assert.equal(fmtWhen(new Date(2026, 10, 23, 9, 0).getTime(), now), 'Mo 09:00'));
+        it('older', () => assert.equal(fmtWhen(new Date(2026, 10, 14, 9, 0).getTime(), now), '14.11. 09:00'));
+    });
+
+    describe('plannedEnd', () => {
+        it('real 28.11.: on at 20:33, Kurz 60° 6000 s -> 22:13', () => {
+            const now = new Date(2026, 10, 28, 20, 33).getTime();
+            const end = plannedEnd(6000, now);
+            assert.equal(end !== undefined ? new Date(end).toTimeString().slice(0, 5) : '', '22:13');
+        });
+        it('no duration', () => {
+            assert.equal(plannedEnd(0, 1), undefined);
+            assert.equal(plannedEnd(null, 1), undefined);
+        });
     });
 });

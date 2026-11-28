@@ -139,6 +139,38 @@ export function fmtClock(ms: number): string {
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 }
 
+const WEEKDAYS = ['So', 'Mo', 'Di', 'Mi', 'Do', 'Fr', 'Sa'];
+
+/** time of a past event: "13:19" today, "gestern 13:19", within a week "Mo 13:19", else "21.11. 13:19" */
+export function fmtWhen(ms: number, now: number): string {
+    const d = new Date(ms);
+    const day = (t: number): number => {
+        const x = new Date(t);
+        return new Date(x.getFullYear(), x.getMonth(), x.getDate()).getTime();
+    };
+    const days = Math.round((day(now) - day(ms)) / 86_400_000);
+    if (days <= 0) {
+        return fmtClock(ms);
+    }
+    if (days === 1) {
+        return `gestern ${fmtClock(ms)}`;
+    }
+    if (days < 7) {
+        return `${WEEKDAYS[d.getDay()]} ${fmtClock(ms)}`;
+    }
+    return `${d.getDate()}.${d.getMonth() + 1}. ${fmtClock(ms)}`;
+}
+
+/**
+ * switched on, program chosen, not started: the appliance shows when it would be finished if started
+ * now (now + program duration, 28.11.: Kurz 60° = 6000 s -> "fertig um 22:13" on the display)
+ */
+export function plannedEnd(duration: unknown, now: number): number | undefined {
+    return typeof duration === 'number' && Number.isFinite(duration) && duration > 0
+        ? now + duration * 1000
+        : undefined;
+}
+
 /** progress 0–100 for the ring; out-of-range values count as 0 */
 export function progressPct(val: unknown): number {
     return typeof val === 'number' && Number.isFinite(val) ? Math.max(0, Math.min(100, Math.round(val))) : 0;

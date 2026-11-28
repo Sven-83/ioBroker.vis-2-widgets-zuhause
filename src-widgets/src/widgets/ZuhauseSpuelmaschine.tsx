@@ -21,6 +21,8 @@ import {
     DP,
     fmtClock,
     fmtDuration,
+    fmtWhen,
+    plannedEnd,
     HINT_NAME,
     HINTS,
     type Hint,
@@ -357,7 +359,6 @@ export default class ZuhauseSpuelmaschine extends (window.visRxWidget as typeof 
         const program = programName(
             this.val(this.dev(ph === 'laeuft' || ph === 'geplant' || ph === 'fertig' ? DP.active : DP.selected)),
         );
-        const lastProgram = programName(this.val(this.dev(DP.active)));
         const rows: [string, React.ReactNode][] = [];
         let ringText = '–';
         let ringSub = '';
@@ -366,7 +367,7 @@ export default class ZuhauseSpuelmaschine extends (window.visRxWidget as typeof 
             ringSub = 'keine Verbindung';
             rows.push(['Zustand', 'nicht verbunden']);
             if (finishedAt) {
-                rows.push(['Zuletzt', `${lastProgram}, fertig ${fmtClock(finishedAt)}`]);
+                rows.push(['Letzter Lauf', `fertig ${fmtWhen(finishedAt, now)}`]);
             }
             rows.push([
                 '',
@@ -406,9 +407,24 @@ export default class ZuhauseSpuelmaschine extends (window.visRxWidget as typeof 
                 ringSub = 'fertig';
             } else {
                 ringText = PHASE_TEXT[ph];
-                ringSub = finishedAt ? `zuletzt fertig ${fmtClock(finishedAt)}` : '';
+                // switched on: like the display of the appliance, the end if started now
+                const duration = ph === 'an' ? this.val(this.dev(DP.remaining)) : undefined;
+                const end = ph === 'an' ? plannedEnd(duration, now) : undefined;
+                if (end !== undefined && typeof duration === 'number') {
+                    ringSub = `fertig um ${fmtClock(end)}`;
+                    rows.push(['Dauer', fmtDuration(duration)]);
+                    rows.push([
+                        'Fertig um',
+                        <span key="plan">
+                            {fmtClock(end)} Uhr{' '}
+                            <small style={{ color: v('text-2'), fontWeight: 500 }}>(bei Start jetzt)</small>
+                        </span>,
+                    ]);
+                } else {
+                    ringSub = finishedAt ? `letzter Lauf ${fmtWhen(finishedAt, now)}` : '';
+                }
                 if (finishedAt) {
-                    rows.push(['Zuletzt', `${lastProgram}, fertig ${fmtClock(finishedAt)}`]);
+                    rows.push(['Letzter Lauf', `fertig ${fmtWhen(finishedAt, now)}`]);
                 }
             }
             if (ph === 'laeuft' || ph === 'geplant') {
