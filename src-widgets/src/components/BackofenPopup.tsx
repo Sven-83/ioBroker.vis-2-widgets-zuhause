@@ -64,6 +64,10 @@ export interface BackofenPopupProps {
     initial: BackofenSel;
     onStart: (w: Wish, sel: BackofenSel) => void;
     onStop: () => void;
+    /** switch the oven off (standby); while running the script stops first */
+    onOff: () => void;
+    /** the oven is switched on (button "Ausschalten" visible) */
+    poweredOn: boolean;
     onClose: () => void;
 }
 
@@ -119,6 +123,22 @@ const box: React.CSSProperties = {
     flexDirection: 'column',
     gap: 4,
     minWidth: 0,
+};
+const POWER = 'M12 3v8 M6.5 6.5a8 8 0 1 0 11 0';
+const offStyle: React.CSSProperties = {
+    height: 54,
+    borderRadius: 14,
+    border: `1.5px solid ${v('warn-bd')}`,
+    background: 'transparent',
+    color: v('warn-fg'),
+    fontFamily: 'inherit',
+    fontSize: 15,
+    fontWeight: 700,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 8,
 };
 const cap: React.CSSProperties = { fontSize: 11, letterSpacing: '0.08em', fontWeight: 600, color: v('text-2') };
 
@@ -388,27 +408,44 @@ export function BackofenPopup(p: BackofenPopupProps): React.JSX.Element {
                         ))}
                     </div>
                 </div>
-                <button
-                    type="button"
-                    className="zh-btn"
-                    onClick={() => {
-                        touch();
-                        p.onStop();
-                    }}
-                    style={{
-                        height: 54,
-                        borderRadius: 14,
-                        border: 'none',
-                        background: v('warn-bd'),
-                        color: '#fff',
-                        fontFamily: 'inherit',
-                        fontSize: 17,
-                        fontWeight: 700,
-                        cursor: 'pointer',
-                    }}
-                >
-                    Stopp
-                </button>
+                <div style={{ display: 'grid', gridTemplateColumns: '1fr 170px', gap: 8 }}>
+                    <button
+                        type="button"
+                        className="zh-btn"
+                        onClick={() => {
+                            touch();
+                            p.onStop();
+                        }}
+                        style={{
+                            height: 54,
+                            borderRadius: 14,
+                            border: 'none',
+                            background: v('warn-bd'),
+                            color: '#fff',
+                            fontFamily: 'inherit',
+                            fontSize: 17,
+                            fontWeight: 700,
+                            cursor: 'pointer',
+                        }}
+                    >
+                        Stopp
+                    </button>
+                    <button
+                        type="button"
+                        className="zh-btn"
+                        onClick={() => {
+                            touch();
+                            p.onOff();
+                        }}
+                        style={offStyle}
+                    >
+                        <Ico
+                            d={POWER}
+                            size={20}
+                        />
+                        Stopp + Aus
+                    </button>
+                </div>
             </>
         );
     } else {
@@ -610,31 +647,50 @@ export function BackofenPopup(p: BackofenPopupProps): React.JSX.Element {
                         </button>
                     </div>
                 </div>
-                <button
-                    type="button"
-                    className="zh-btn"
-                    disabled={!!blocked || p.phase === 'startet'}
-                    onClick={() => {
-                        touch();
-                        p.onStart(w, selRef.current);
-                    }}
-                    style={{
-                        height: 54,
-                        borderRadius: 14,
-                        border: 'none',
-                        fontFamily: 'inherit',
-                        fontSize: 17,
-                        fontWeight: 700,
-                        cursor: blocked ? 'default' : 'pointer',
-                        background: blocked || p.phase === 'startet' ? v('sw-off-bg') : v('sw-on'),
-                        color: blocked || p.phase === 'startet' ? '#77756e' : v('sw-on-fg'),
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
-                    }}
-                >
-                    {p.phase === 'startet' ? 'Wird gestartet und geprüft …' : `Starten · ${summary}`}
-                </button>
+                <div style={{ display: 'grid', gridTemplateColumns: p.poweredOn ? '1fr 150px' : '1fr', gap: 8 }}>
+                    <button
+                        type="button"
+                        className="zh-btn"
+                        disabled={!!blocked || p.phase === 'startet'}
+                        onClick={() => {
+                            touch();
+                            p.onStart(w, selRef.current);
+                        }}
+                        style={{
+                            height: 54,
+                            borderRadius: 14,
+                            border: 'none',
+                            fontFamily: 'inherit',
+                            fontSize: 17,
+                            fontWeight: 700,
+                            cursor: blocked ? 'default' : 'pointer',
+                            background: blocked || p.phase === 'startet' ? v('sw-off-bg') : v('sw-on'),
+                            color: blocked || p.phase === 'startet' ? '#77756e' : v('sw-on-fg'),
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                        }}
+                    >
+                        {p.phase === 'startet' ? 'Wird gestartet und geprüft …' : `Starten · ${summary}`}
+                    </button>
+                    {p.poweredOn ? (
+                        <button
+                            type="button"
+                            className="zh-btn"
+                            onClick={() => {
+                                touch();
+                                p.onOff();
+                            }}
+                            style={offStyle}
+                        >
+                            <Ico
+                                d={POWER}
+                                size={20}
+                            />
+                            Ausschalten
+                        </button>
+                    ) : null}
+                </div>
                 <span
                     style={{
                         fontSize: 12,

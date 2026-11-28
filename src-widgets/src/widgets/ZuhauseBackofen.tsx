@@ -273,6 +273,10 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
         this.props.context.setValue(`${this.basis}.stopp`, true);
     };
 
+    private off = (): void => {
+        this.props.context.setValue(`${this.basis}.aus`, true);
+    };
+
     // ---------------------------------------------------------------- render
 
     renderWidgetBody(props: RxRenderWidgetProps): React.JSX.Element {
@@ -556,6 +560,8 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
                                 initial={this.sel}
                                 onStart={this.start}
                                 onStop={this.stop}
+                                onOff={this.off}
+                                poweredOn={!offline && enumTail(this.val(this.dev(DP.power))) === 'On'}
                                 onClose={this.closePopup}
                             />
                         ) : null}
