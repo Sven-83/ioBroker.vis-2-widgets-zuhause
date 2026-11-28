@@ -456,7 +456,7 @@ export default class ZuhauseSpuelmaschine extends (window.visRxWidget as typeof 
                             icon={body}
                             overlay={badge}
                             clickable={!this.props.editMode}
-                            led={ph === 'an' && !hint}
+                            led={(ph === 'an' || active) && !hint}
                             noReception={offline}
                             levelClass={levelClass}
                             scale={scale}
