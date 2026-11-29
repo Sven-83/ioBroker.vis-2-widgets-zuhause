@@ -14,6 +14,7 @@ import {
     preheatBadge,
     programName,
     startBlocked,
+    trustedCavity,
     wish,
 } from './backofen';
 
@@ -143,5 +144,27 @@ describe('backofen', () => {
             /Tür/,
         );
         assert.match(startBlocked({ phase: 'laeuft', remoteStart: true, door: '' }), /läuft schon/);
+    });
+
+    describe('trustedCavity (29.11.2026: old 55° shown in the morning)', () => {
+        const now = 1_800_000_000_000;
+        const MW = 'Cooking.Oven.Program.Microwave.Max';
+        it('hides an old value in standby', () => {
+            assert.equal(trustedCavity({ val: 55, ts: now - 10 * 3600_000 }, OP('Inactive'), MW, now), undefined);
+        });
+        it('shows a fresh value after switching off', () => {
+            assert.equal(trustedCavity({ val: 55, ts: now - 5 * 60_000 }, OP('Inactive'), HOT, now), 55);
+        });
+        it('hides an old value while the microwave runs', () => {
+            assert.equal(trustedCavity({ val: 55, ts: now - 10 * 3600_000 }, OP('Run'), MW, now), undefined);
+        });
+        it('keeps the value while an oven program runs, however old', () => {
+            assert.equal(trustedCavity({ val: 180, ts: now - 3600_000 }, OP('Run'), HOT, now), 180);
+        });
+        it('ignores missing or non-numeric values', () => {
+            assert.equal(trustedCavity(undefined, OP('Run'), HOT, now), undefined);
+            assert.equal(trustedCavity({ val: 'x', ts: now }, OP('Run'), HOT, now), undefined);
+            assert.equal(trustedCavity({ val: 40 }, OP('Inactive'), HOT, now), undefined);
+        });
     });
 });

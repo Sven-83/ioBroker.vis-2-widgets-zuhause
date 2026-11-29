@@ -145,6 +145,36 @@ export function phaseActive(ph: Phase): boolean {
     return ph === 'heizt' || ph === 'laeuft' || ph === 'fertig' || ph === 'startet';
 }
 
+/** a cavity temperature older than this is not shown (outside a running oven program) */
+export const CAVITY_MAX_AGE_MS = 15 * 60 * 1000;
+
+/**
+ * cavity temperature that may be shown, or undefined.
+ * In standby the oven sends no temperature, the adapter keeps the last value (29.11.2026: "55° warm" in the
+ * morning from the test run the evening before; the oven sent a new value only 10 min after waking up).
+ * A running oven program (not microwave) always counts: the heating ring needs it and the oven reports
+ * every change while heating. Otherwise only a value younger than 15 min counts.
+ */
+export function trustedCavity(
+    snap: { val: unknown; ts?: number } | undefined,
+    operation: unknown,
+    program: unknown,
+    now: number,
+): number | undefined {
+    if (!snap || typeof snap.val !== 'number' || !Number.isFinite(snap.val)) {
+        return undefined;
+    }
+    const op = enumTail(operation);
+    const ovenRuns =
+        (op === 'Run' || op === 'Pause' || op === 'DelayedStart' || op === 'ActionRequired') && !isMicrowave(program);
+    if (ovenRuns) {
+        return snap.val;
+    }
+    return typeof snap.ts === 'number' && now - snap.ts >= 0 && now - snap.ts < CAVITY_MAX_AGE_MS
+        ? snap.val
+        : undefined;
+}
+
 /** ring of the tile while heating up: 0–100 from 20 °C to the set point */
 export function heatProgress(cavity: number, setpoint: number): number {
     if (setpoint <= 20) {

@@ -28,6 +28,7 @@ import {
     programName,
     secondsLeft,
     startBlocked,
+    trustedCavity,
     type Wish,
 } from '../lib/backofen';
 import { ensureStyles, fonts } from '../lib/theme';
@@ -285,7 +286,7 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
         const now = this.state.zhNow;
         const name = d.label || 'Backofen';
         const program = this.val(this.dev(DP.active));
-        const cavity = this.num(this.dev(DP.cavity));
+        const cavity = trustedCavity(this.snap(this.dev(DP.cavity)), this.val(this.dev(DP.operation)), program, now);
         const setpoint = this.num(this.dev(DP.setpoint));
         const scriptStatus = this.val(`${this.basis}.status`);
         const grund = String(this.val(`${this.basis}.grund`) ?? '');
