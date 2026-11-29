@@ -241,6 +241,8 @@
     "jump_page_alt_tip": "Opened when only the data point below is active",
     "jump_oid_alt": "Active for other tab",
     "jump_oid_alt_tip": "true = something is going on on the other tab",
+    "jump_oid_own": "Active for start tab",
+    "jump_oid_own_tip": "Optional: true = something is going on on the start tab; empty = the tile warns (needed when the tile also warns for the other tab)",
     "jump_jaeger_view": "Jäger view",
     "jump_jaeger_widget": "Jäger widget id",
     "jump_jaeger_tip": "Only needed when the address has no path (otherwise taken from it)"

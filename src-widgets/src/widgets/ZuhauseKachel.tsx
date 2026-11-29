@@ -54,6 +54,7 @@ const ID_FIELDS = [
     'oidEmpfang',
     'oidBatterie',
     'oidSprungAlt',
+    'oidSprungEigen',
     'oidScharfKreisA',
     'oidAuswahlKreisA',
     'oidScharfKreisB',
@@ -96,6 +97,7 @@ interface KachelRxData {
     sprungSeite: string;
     sprungSeiteAlt: string;
     oidSprungAlt: string;
+    oidSprungEigen: string;
     sprungJaegerAnsicht: string;
     sprungJaegerWidget: string;
     badgeSchloss: string;
@@ -377,6 +379,12 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                         },
                         { name: 'oidSprungAlt', type: 'id', label: 'jump_oid_alt', tooltip: 'jump_oid_alt_tip' },
                         {
+                            name: 'oidSprungEigen',
+                            type: 'id',
+                            label: 'jump_oid_own',
+                            tooltip: 'jump_oid_own_tip',
+                        },
+                        {
                             name: 'sprungJaegerAnsicht',
                             type: 'text',
                             label: 'jump_jaeger_view',
@@ -547,7 +555,8 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         const typ = asTileType(d.typ);
         const seite = d.sprungSeite || '';
         if (seite) {
-            const eigen = isWarning(typ, this.on, !!d.warnBei);
+            // own tab: its own data point when set (the tile may also warn for the other tab), else the tile warning
+            const eigen = d.oidSprungEigen ? isOn(this.val(d.oidSprungEigen)) : isWarning(typ, this.on, !!d.warnBei);
             const alt = !!d.oidSprungAlt && isOn(this.val(d.oidSprungAlt));
             wuenscheSeite({ start: seite, nach: sprungSeite(eigen, alt, seite, d.sprungSeiteAlt || '') });
         }

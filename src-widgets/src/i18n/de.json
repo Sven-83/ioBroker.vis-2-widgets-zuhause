@@ -238,9 +238,11 @@
     "jump_page": "Reiter (Start)",
     "jump_page_tip": "Startansicht des Seiten-Wechsels in diesem Menüpunkt; wird geöffnet, wenn die Kachel selbst warnt oder sonst nichts los ist",
     "jump_page_alt": "Reiter (anderer)",
-    "jump_page_alt_tip": "Wird geöffnet, wenn nur der Datenpunkt unten aktiv ist",
+    "jump_page_alt_tip": "Wird geöffnet, wenn nur der Datenpunkt unten aktiv ist (und der Start-Reiter nichts hat)",
     "jump_oid_alt": "Aktiv für anderen Reiter",
     "jump_oid_alt_tip": "true = auf dem anderen Reiter ist etwas los",
+    "jump_oid_own": "Aktiv für Start-Reiter",
+    "jump_oid_own_tip": "Optional: true = auf dem Start-Reiter ist etwas los; leer = die Kachel warnt (nötig, wenn die Kachel auch für den anderen Reiter warnt)",
     "jump_jaeger_view": "Jäger-Ansicht",
     "jump_jaeger_widget": "Jäger-Widget-ID",
     "jump_jaeger_tip": "Nur nötig, wenn die Adresse keinen Pfad hat (sonst aus der Adresse)"
