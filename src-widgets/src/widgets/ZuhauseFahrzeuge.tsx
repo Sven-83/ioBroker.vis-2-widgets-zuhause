@@ -470,7 +470,7 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
                     cheapest ? (
                         <div
                             className="zf-tank"
-                            title="gerade günstigste Tankstelle (Super E10)"
+                            title="gerade günstigste Tankstelle (Super E5)"
                         >
                             <span>▼ {cheapest}</span>
                             <b>{price(cheapPrice, lang)}</b>

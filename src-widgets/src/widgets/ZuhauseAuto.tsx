@@ -133,7 +133,7 @@ type CarDp = (typeof CAR_DP)[number];
 const STATION_DP = [
     'name',
     'address',
-    'e10',
+    'e5',
     'open',
     'rating',
     'lastUpdate',
@@ -989,7 +989,7 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
     private renderStations(bars: ReturnType<typeof hourBars>, level: number | null, lang: string): React.JSX.Element {
         const list = this.stations().map(n => {
             const open = this.s(n, 'open') === true;
-            const price = num(this.s(n, 'e10'));
+            const price = num(this.s(n, 'e5'));
             return {
                 n,
                 name: text(this.s(n, 'name')) || `Tankstelle ${n}`,
@@ -1029,7 +1029,7 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
         return (
             <div className="za-karte za-tanken">
                 <div className="za-titel">
-                    Tanken · Super E10 <span className="r">{head}</span>
+                    Tanken · Super E5 <span className="r">{head}</span>
                 </div>
                 {list.map(st => {
                     const isBest = st === best && st.rating !== 'expensive';
@@ -1095,7 +1095,7 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
         const head = (
             <h3>
                 Preisverlauf 7 Tage <span className="za-echt">echt</span>
-                <span className="r">E10 · {stations.length > 1 ? 'beide Tankstellen' : 'Tankstelle'}</span>
+                <span className="r">E5 · {stations.length > 1 ? 'beide Tankstellen' : 'Tankstelle'}</span>
             </h3>
         );
         if (!range) {
@@ -1901,13 +1901,13 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
         const stations = this.stations();
         const prices = stations
             .filter(n => this.s(n, 'open') === true)
-            .map(n => num(this.s(n, 'e10')))
+            .map(n => num(this.s(n, 'e5')))
             .filter((x): x is number => x !== null);
-        const lastPrices = stations.map(n => num(this.s(n, 'e10'))).filter((x): x is number => x !== null);
+        const lastPrices = stations.map(n => num(this.s(n, 'e5'))).filter((x): x is number => x !== null);
         const cheapest = prices.length ? Math.min(...prices) : lastPrices.length ? Math.min(...lastPrices) : null;
         const bestOpen = stations
-            .filter(n => this.s(n, 'open') === true && num(this.s(n, 'e10')) !== null)
-            .sort((a, b) => (num(this.s(a, 'e10')) ?? 99) - (num(this.s(b, 'e10')) ?? 99))[0];
+            .filter(n => this.s(n, 'open') === true && num(this.s(n, 'e5')) !== null)
+            .sort((a, b) => (num(this.s(a, 'e5')) ?? 99) - (num(this.s(b, 'e5')) ?? 99))[0];
         const bestRating = bestOpen !== undefined ? text(this.s(bestOpen, 'rating')) : '';
         const bars = hourBars(combineProfiles(stations.map(n => parseProfile(this.s(n, 'hourProfile')))));
 
