@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import {
     folderChanged,
     folderToWatch,
+    remoteStartHint,
     careItems,
     DAY_MS,
     effectiveEnd,
@@ -232,5 +233,19 @@ describe('options folder to watch (re-subscribe loop 11.12.2026)', () => {
         assert.equal(folderChanged('Cotton', 'SportFitness'), true);
         assert.equal(folderChanged('Cotton', 'Cotton'), false);
         assert.equal(folderChanged('Cotton', ''), true);
+    });
+});
+
+describe('remote start hint on the tile', () => {
+    const closed = 'BSH.Common.EnumType.DoorState.Closed';
+    it('machine on, door closed, remote start off', () => {
+        assert.equal(remoteStartHint('an', closed, false), true);
+    });
+    it('no hint with open door, remote start on, unknown value or another phase', () => {
+        assert.equal(remoteStartHint('an', 'BSH.Common.EnumType.DoorState.Open', false), false);
+        assert.equal(remoteStartHint('an', closed, true), false);
+        assert.equal(remoteStartHint('an', closed, undefined), false);
+        assert.equal(remoteStartHint('aus', closed, false), false);
+        assert.equal(remoteStartHint('laeuft', 'BSH.Common.EnumType.DoorState.Locked', false), false);
     });
 });

@@ -31,6 +31,7 @@ import {
     folderChanged,
     folderOf,
     folderToWatch,
+    remoteStartHint,
     PHASE_TEXT,
     PLANNED_CHANGE_MS,
     phase,
@@ -50,6 +51,8 @@ import {
 } from '../lib/waschmaschine';
 import { StateWatcher } from '../lib/watch';
 
+/** holding the tile this long opens the popup without waiting for the release */
+const HOLD_OPEN_MS = 400;
 const DEFAULT_BASIS = '0_userdata.0.waschmaschine';
 /** icon waschmaschine of components/Icon.tsx: case fixed, drum + laundry turn */
 const CASE = 'M5 3h14v18H5z M5 7h14 M8 5h1';
@@ -167,6 +170,7 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
     }
 
     componentWillUnmount(): void {
+        this.cancelHold();
         if (this.clock) {
             clearInterval(this.clock);
         }
@@ -262,6 +266,43 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
         }
     };
 
+    /**
+     * A long press opens the popup too: the tablet browser cancels a held touch (pointercancel, no pointerup),
+     * so opening only on release did nothing after a long press (11.12.2026). Moving off the tile cancels.
+     */
+    private holdTimer?: ReturnType<typeof setTimeout>;
+    private holdOpened = false;
+
+    private cancelHold(): void {
+        if (this.holdTimer) {
+            clearTimeout(this.holdTimer);
+            this.holdTimer = undefined;
+        }
+    }
+
+    private onPointerDown = (e: React.PointerEvent): void => {
+        if (this.props.editMode || e.button > 0) {
+            return;
+        }
+        this.cancelHold();
+        this.holdOpened = false;
+        this.holdTimer = setTimeout(() => {
+            this.holdTimer = undefined;
+            this.holdOpened = true;
+            this.open();
+        }, HOLD_OPEN_MS);
+    };
+
+    private onPointerUp = (): void => {
+        this.cancelHold();
+        if (!this.holdOpened) {
+            this.open();
+        }
+        this.holdOpened = false;
+    };
+
+    private onPointerLeave = (): void => this.cancelHold();
+
     private onKeyDown = (e: React.KeyboardEvent): void => {
         if ((e.key === 'Enter' || e.key === ' ') && !e.repeat) {
             e.preventDefault();
@@ -316,6 +357,7 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
         // care
         const care = careItems(this.val(`${this.basis}.wartung`), now);
         const hint = offline ? null : shownCare(care, now);
+        const pressRemote = remoteStartHint(ph, this.val(this.dev(DP.door)), this.val(this.dev(DP.remoteStart)));
 
         // ---- tile
         const ringSvg = (p: number): React.JSX.Element => (
@@ -486,7 +528,13 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
                         size={30}
                     />
                     <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.1 }}>{name}</span>
-                    {offline ? null : (
+                    {offline ? null : pressRemote ? (
+                        <small style={{ fontSize: 11, fontWeight: 600, lineHeight: 1.05, color: '#ffb35c' }}>
+                            Fernstart
+                            <br />
+                            drücken
+                        </small>
+                    ) : (
                         <small style={{ fontSize: 12, fontWeight: 500, lineHeight: 1 }}>{PHASE_TEXT[ph]}</small>
                     )}
                 </>,
@@ -527,7 +575,7 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
                 </svg>
             </span>
         ) : null;
-        const status = `${PHASE_TEXT[ph]}${grund ? ` – ${grund}` : ''}`;
+        const status = `${PHASE_TEXT[ph]}${pressRemote ? ' – Fernstart am Gerät drücken' : ''}${grund ? ` – ${grund}` : ''}`;
 
         // ---- popup data
         const selected = progKey(this.val(this.dev(DP.selected)));
@@ -605,7 +653,9 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
                             noReception={offline}
                             levelClass={levelClass}
                             scale={scale}
-                            onPointerUp={this.open}
+                            onPointerDown={this.onPointerDown}
+                            onPointerUp={this.onPointerUp}
+                            onPointerLeave={this.onPointerLeave}
                             onKeyDown={this.props.editMode ? undefined : this.onKeyDown}
                         />
                         {this.state.zhPopup && !this.props.editMode ? (
@@ -643,6 +693,7 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
                                 onPause={() => this.write('pause', true)}
                                 onResume={() => this.write('fortsetzen', true)}
                                 onAbort={() => this.write('abbrechen', true)}
+                                onOff={() => this.write('aus', true)}
                                 onDone={(k: CareKey) => this.write('erledigt', k)}
                                 onClose={this.closePopup}
                             />

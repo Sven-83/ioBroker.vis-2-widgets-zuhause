@@ -708,3 +708,12 @@ export function folderToWatch(selected: string, watched: string): string {
 export function folderChanged(selected: string, watched: string): boolean {
     return selected !== '' && selected !== watched;
 }
+
+/**
+ * Tile hint "Fernstart drücken": the machine is on, the door is closed, but remote start is off.
+ * Bosch switches remote start off whenever the door is opened (seen 11.12.2026), so after loading it
+ * has to be pressed at the device again. Only an explicit false counts (unknown = no hint).
+ */
+export function remoteStartHint(ph: Phase, door: unknown, remoteStart: unknown): boolean {
+    return ph === 'an' && enumTail(door) === 'Closed' && remoteStart === false;
+}

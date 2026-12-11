@@ -87,6 +87,8 @@ export interface WaschPopupProps {
     onPause: () => void;
     onResume: () => void;
     onAbort: () => void;
+    /** switch off (only offered when ready or finished, the script checks again) */
+    onOff: () => void;
     onDone: (k: CareKey) => void;
     onClose: () => void;
 }
@@ -124,6 +126,24 @@ const big: React.CSSProperties = {
     width: '100%',
 };
 const HINT = '#ffb35c';
+const POWER = 'M12 3v8 M6.5 6.5a8 8 0 1 0 11 0';
+const offStyle: React.CSSProperties = {
+    height: 42,
+    padding: '0 14px',
+    borderRadius: 14,
+    border: `1.5px solid ${v('warn-bd')}`,
+    background: 'transparent',
+    color: v('warn-fg'),
+    fontFamily: 'inherit',
+    fontSize: 15,
+    fontWeight: 700,
+    cursor: 'pointer',
+    display: 'flex',
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: 6,
+    whiteSpace: 'nowrap',
+};
 
 export const CARE_ICON: Record<CareKey, string> = {
     trommel: 'M4 3h16v18H4z M4 6h16 M6 13a6 6 0 1 0 12 0a6 6 0 1 0-12 0 M9.5 13a2.5 2.5 0 0 1 5 0',
@@ -443,6 +463,33 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
         </div>
     );
 
+    const offBtn = (
+        <button
+            type="button"
+            className="zh-btn"
+            aria-label="Waschmaschine ausschalten"
+            onClick={() => {
+                touch();
+                p.onOff();
+            }}
+            style={offStyle}
+        >
+            <svg
+                viewBox="0 0 24 24"
+                width={18}
+                height={18}
+                fill="none"
+                stroke="currentColor"
+                strokeWidth={1.8}
+                strokeLinecap="round"
+                aria-hidden
+            >
+                <path d={POWER} />
+            </svg>
+            Aus
+        </button>
+    );
+
     const choose = op === 'Ready' || op === 'Inactive' || op === '' || p.phase === 'startet' || p.phase === 'gestoppt';
     let body: React.ReactNode;
 
@@ -639,26 +686,35 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
                         Dauer {fmtLeft(durS)}
                     </span>
                 </div>
-                <button
-                    type="button"
-                    className="zh-btn"
-                    disabled={!!blocked || p.phase === 'startet'}
-                    onClick={() => {
-                        touch();
-                        p.onStart(wishOf(sel, durMs, now), sel);
-                    }}
+                <div
                     style={{
-                        ...big,
-                        background: blocked || p.phase === 'startet' ? v('sw-off-bg') : v('sw-on'),
-                        color: blocked || p.phase === 'startet' ? '#77756e' : v('sw-on-fg'),
-                        cursor: blocked ? 'default' : 'pointer',
-                        whiteSpace: 'nowrap',
-                        overflow: 'hidden',
-                        textOverflow: 'ellipsis',
+                        display: 'grid',
+                        gridTemplateColumns: op === 'Ready' && !p.phase.startsWith('start') ? '1fr auto' : '1fr',
+                        gap: 8,
                     }}
                 >
-                    {p.phase === 'startet' ? 'Wird gestartet und geprüft …' : `Starten · ${summary}`}
-                </button>
+                    <button
+                        type="button"
+                        className="zh-btn"
+                        disabled={!!blocked || p.phase === 'startet'}
+                        onClick={() => {
+                            touch();
+                            p.onStart(wishOf(sel, durMs, now), sel);
+                        }}
+                        style={{
+                            ...big,
+                            background: blocked || p.phase === 'startet' ? v('sw-off-bg') : v('sw-on'),
+                            color: blocked || p.phase === 'startet' ? '#77756e' : v('sw-on-fg'),
+                            cursor: blocked ? 'default' : 'pointer',
+                            whiteSpace: 'nowrap',
+                            overflow: 'hidden',
+                            textOverflow: 'ellipsis',
+                        }}
+                    >
+                        {p.phase === 'startet' ? 'Wird gestartet und geprüft …' : `Starten · ${summary}`}
+                    </button>
+                    {op === 'Ready' && !p.phase.startsWith('start') ? offBtn : null}
+                </div>
                 <span style={{ fontSize: 12, textAlign: 'center', minHeight: 15, color: noteColor }}>{note}</span>
                 {zw ? (
                     <TimeWindow
@@ -799,6 +855,8 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
             btns = abortBtn('Startvorwahl abbrechen');
         } else if (op === 'ActionRequired') {
             btns = abortBtn('Abbrechen');
+        } else if (op === 'Finished') {
+            btns = offBtn;
         }
         body = (
             <>
