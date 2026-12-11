@@ -28,7 +28,9 @@ import {
     extrasOn,
     fmtClock,
     fmtLeft,
+    folderChanged,
     folderOf,
+    folderToWatch,
     PHASE_TEXT,
     PLANNED_CHANGE_MS,
     phase,
@@ -187,9 +189,13 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
         return this.device ? `${this.device}.${dp}` : '';
     }
 
-    /** also the options folder of the program selected at the device (changes with the selection) */
+    /**
+     * Also the options folder of the program selected at the device (changes with the selection).
+     * An unknown selection keeps the folder: the watcher clears its values on every new set of ids,
+     * so "unknown" right after a re-subscribe must not count as a change (that looped, 11.12.2026).
+     */
     private watch(): void {
-        const folder = folderOf(progKey(this.val(this.dev(DP.selected))));
+        const folder = folderToWatch(folderOf(progKey(this.val(this.dev(DP.selected)))), this.watchedFolder);
         this.watchedFolder = folder;
         const ids = Object.values(DP).map(dp => this.dev(dp));
         for (const n of OPTION_NAMES) {
@@ -235,7 +241,7 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
 
     private onStates = (): void => {
         const folder = folderOf(progKey(this.val(this.dev(DP.selected))));
-        if (folder !== this.watchedFolder) {
+        if (folderChanged(folder, this.watchedFolder)) {
             this.watch();
         }
         // planned tile and several care hints change every few seconds

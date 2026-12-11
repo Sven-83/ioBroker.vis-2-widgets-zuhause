@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+    folderChanged,
+    folderToWatch,
     careItems,
     DAY_MS,
     effectiveEnd,
@@ -217,5 +219,18 @@ describe('waschmaschine: Wartung', () => {
         const c = careItems(json, NOW);
         assert.equal(shownCare(c, 0)?.k, 'trommel');
         assert.equal(shownCare(c, 3000)?.k, 'pumpe');
+    });
+});
+
+describe('options folder to watch (re-subscribe loop 11.12.2026)', () => {
+    it('an unknown selection keeps the watched folder and is no change', () => {
+        assert.equal(folderToWatch('', 'SportFitness'), 'SportFitness');
+        assert.equal(folderChanged('', 'SportFitness'), false);
+    });
+    it('a known other selection is a change', () => {
+        assert.equal(folderToWatch('Cotton', 'SportFitness'), 'Cotton');
+        assert.equal(folderChanged('Cotton', 'SportFitness'), true);
+        assert.equal(folderChanged('Cotton', 'Cotton'), false);
+        assert.equal(folderChanged('Cotton', ''), true);
     });
 });

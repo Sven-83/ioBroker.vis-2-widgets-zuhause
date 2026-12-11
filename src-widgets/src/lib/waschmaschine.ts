@@ -695,3 +695,16 @@ export const PLANNED_CHANGE_MS = 4000;
 export const POPUP_IDLE_MS = 60_000;
 /** "Abbrechen" has to be pressed twice within this time */
 export const ABORT_ARM_MS = 4000;
+
+/**
+ * Options folder to watch: an unknown selection ("" right after a re-subscribe, when the watcher has
+ * cleared its values) keeps the folder, otherwise every re-subscribe would count as a change (loop 11.12.2026).
+ */
+export function folderToWatch(selected: string, watched: string): string {
+    return selected || watched;
+}
+
+/** true only for a known selection that differs from the watched folder */
+export function folderChanged(selected: string, watched: string): boolean {
+    return selected !== '' && selected !== watched;
+}
