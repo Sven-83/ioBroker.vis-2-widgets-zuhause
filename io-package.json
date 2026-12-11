@@ -71,7 +71,8 @@
                     "ZuhauseAquarium",
                     "ZuhauseRuecksprung",
                     "ZuhauseSpuelmaschine",
-                    "ZuhauseBackofen"
+                    "ZuhauseBackofen",
+                    "ZuhauseWaschmaschine"
                 ]
             }
         },

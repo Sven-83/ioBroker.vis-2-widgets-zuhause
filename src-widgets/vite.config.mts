@@ -37,6 +37,7 @@ export default {
                 './ZuhauseRuecksprung': './src/widgets/ZuhauseRuecksprung',
                 './ZuhauseSpuelmaschine': './src/widgets/ZuhauseSpuelmaschine',
                 './ZuhauseBackofen': './src/widgets/ZuhauseBackofen',
+                './ZuhauseWaschmaschine': './src/widgets/ZuhauseWaschmaschine',
                 './translations': './src/translations',
             },
             remotes: {},
