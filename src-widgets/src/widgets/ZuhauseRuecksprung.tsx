@@ -3,6 +3,7 @@
  * (topmost first), goes back to the start tab and the start menu entry of the Jäger layout. On the start page
  * the screen of a Fully Kiosk tablet is dimmed after the idle time without touch or motion; a touch or motion
  * sets the wake brightness again. Time adjustable, 0 = off (WCAG 2.2 SC 2.2.1).
+ * While dimmed the endless animations of the page rest, that saves battery.
  * Touches inside frames of the same origin (climate, camera) count too; nothing happens while a video or a
  * live image plays there.
  */
@@ -21,6 +22,7 @@ import {
     sekunden,
     startHash,
 } from '../lib/ruecksprung';
+import { Ruhe, seitenAnimationen } from '../lib/ruhe';
 import { ensureStyles, fonts, v } from '../lib/theme';
 import {
     EBENE_EVENT,
@@ -32,6 +34,8 @@ import {
 } from '../lib/vis';
 
 const TICK_MS = 1_000;
+/** while dimmed: look this often for animations that started in the meantime */
+const RUHE_MS = 5_000;
 const AKTIV_EVENTS = ['pointerdown', 'touchstart', 'keydown', 'input', 'wheel'] as const;
 const ENDE_EVENTS = ['pointerup', 'pointercancel', 'touchend', 'touchcancel'] as const;
 
@@ -76,6 +80,8 @@ export default class ZuhauseRuecksprung extends (window.visRxWidget as typeof Vi
     private gedimmtSeit = 0;
     /** the brightness was really lowered (Fully interface present), so waking has to raise it again */
     private dimmWirkt = false;
+    private ruhe = new Ruhe(seitenAnimationen);
+    private ruheZuletzt = 0;
     private fenster = new WeakSet<Window>();
     private alive = false;
     private sperreWartetAufLoslassen = false;
@@ -391,7 +397,13 @@ export default class ZuhauseRuecksprung extends (window.visRxWidget as typeof Vi
         this.dimmWirkt = this.hellSetzen(gedimmt);
         if (this.dimmWirkt) {
             this.setState({ zhSperre: true });
+            this.ruhen();
         }
+    }
+
+    private ruhen(): void {
+        this.ruheZuletzt = Date.now();
+        this.ruhe.anhalten();
     }
 
     /** sofort = remove the catch layer now (motion, key); otherwise when the waking finger is lifted */
@@ -400,6 +412,7 @@ export default class ZuhauseRuecksprung extends (window.visRxWidget as typeof Vi
             return;
         }
         this.gedimmt = false;
+        this.ruhe.weiter();
         if (this.state.zhSperre) {
             if (sofort) {
                 this.sperreAus(0);
@@ -417,6 +430,9 @@ export default class ZuhauseRuecksprung extends (window.visRxWidget as typeof Vi
     private pruefe(): void {
         if (!this.alive) {
             return;
+        }
+        if (this.dimmWirkt && Date.now() - this.ruheZuletzt >= RUHE_MS) {
+            this.ruhen();
         }
         const wins = this.rahmen();
         for (const w of wins) {

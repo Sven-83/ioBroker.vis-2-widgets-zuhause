@@ -212,6 +212,8 @@ Unsichtbares Widget für die View mit dem Jäger-Menü (ein Mal pro Tablet-Oberf
 - Danach dimmt es ein Fully-Kiosk-Tablet auf die eingestellte Helligkeit, aber nur nach einem Rücksprung, nicht
   wenn man ohnehin auf der Startseite war. Die erste Berührung auf dem dunklen Bildschirm weckt nur, sie schaltet
   nichts. Bewegung vor der Kamera weckt ebenfalls (Fully-Bewegungserkennung).
+- Solange das Display gedimmt ist, stehen alle Endlos-Animationen still (spart Akku). Beim Aufwecken laufen sie an
+  derselben Stelle weiter. Einmalige Animationen und der Alarm laufen immer.
 - Voraussetzung fürs Dimmen: in Fully „Advanced Web Settings → Enable JavaScript Interface“ (Plus-Lizenz), am
   besten mit URL-Whitelist. Ohne Schnittstelle (PC-Browser) wird nur zurückgesprungen.
 - Berührungen in eingebetteten Seiten derselben Adresse (z. B. Klima, Kamera) zählen mit; solange dort ein Video
