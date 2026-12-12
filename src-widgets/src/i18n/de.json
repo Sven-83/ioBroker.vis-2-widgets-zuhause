@@ -245,5 +245,9 @@
     "jump_oid_own_tip": "Optional: true = auf dem Start-Reiter ist etwas los; leer = die Kachel warnt (nötig, wenn die Kachel auch für den anderen Reiter warnt)",
     "jump_jaeger_view": "Jäger-Ansicht",
     "jump_jaeger_widget": "Jäger-Widget-ID",
-    "jump_jaeger_tip": "Nur nötig, wenn die Adresse keinen Pfad hat (sonst aus der Adresse)"
+    "jump_jaeger_tip": "Nur nötig, wenn die Adresse keinen Pfad hat (sonst aus der Adresse)",
+    "tablets_label": "Tablets",
+    "tablets_name": "Name",
+    "tablets_devices": "Tablets (JSON)",
+    "tablets_devices_tip": "Liste mit höchstens drei Einträgen: name, kurz, basis (Datenpunkte des Ladeskripts), fully (Gerät im Fully-Adapter), dose (Shelly-Kanal), messung (false = Steckdose ohne Leistungsmessung)"
 }

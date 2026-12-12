@@ -202,6 +202,30 @@ Für Seiten in einem Rahmen wie dem Jäger-Menü. Ohne das Widget verlässt ein 
 - Der Menüpunkt zeigt die View `Licht`. Tippt man in der Kopfzeile auf „Keller“, erscheint `Licht-Keller` im Widget, Menü und Rahmen bleiben.
 - Wird die Seite einzeln geöffnet (ohne Seiten-Wechsel), wechseln die Reiter wie bisher die ganze View.
 
+## Tablets
+
+Akkustand von bis zu drei Wand-Tablets, die über eine schaltbare Steckdose laden. Die Kachel zeigt nur an, geschaltet
+wird vom Ladeskript.
+
+- Je Tablet ein Ring: grün = läuft auf Akku, gold mit umlaufendem Licht = lädt, rot = Problem. Der Blitz in der Mitte
+  leuchtet, solange ein Tablet lädt. Auf der Kachel steht nur, ob die Steckdose Empfang hat.
+- Antippen öffnet die Einzelheiten: Steckdose, Leistung, Signalstärke, Akku-Temperatur und Ladeziel.
+- Feld „Tablets (JSON)“, höchstens drei Einträge:
+
+```json
+[
+  { "name": "Tablet 1", "kurz": "1", "basis": "0_userdata.0.vis.tablet1",
+    "fully": "fullybrowser.0.Tablet1", "dose": "shelly.0.SHPLG-S#AABBCC#1", "messung": true }
+]
+```
+
+| Feld | Bedeutung |
+|---|---|
+| `basis` | Ordner des Ladeskripts mit `akku`, `warnung`, `grund`, `ziel` |
+| `fully` | Gerät im Fully-Adapter (`Info.isPlugged`, `Info.batteryTemperature`) |
+| `dose` | Shelly-Kanal (`online`, `rssi`, `Relay0.Switch`, `Relay0.Power`) |
+| `messung` | `false`, wenn die Steckdose keine Leistung misst |
+
 ## Rücksprung
 
 Unsichtbares Widget für die View mit dem Jäger-Menü (ein Mal pro Tablet-Oberfläche).

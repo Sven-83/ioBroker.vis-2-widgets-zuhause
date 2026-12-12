@@ -72,7 +72,8 @@
                     "ZuhauseRuecksprung",
                     "ZuhauseSpuelmaschine",
                     "ZuhauseBackofen",
-                    "ZuhauseWaschmaschine"
+                    "ZuhauseWaschmaschine",
+                    "ZuhauseTablets"
                 ]
             }
         },
