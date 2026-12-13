@@ -226,6 +226,27 @@ wird vom Ladeskript.
 | `dose` | Shelly-Kanal (`online`, `rssi`, `Relay0.Switch`, `Relay0.Power`) |
 | `messung` | `false`, wenn die Steckdose keine Leistung misst |
 
+## Gartenlicht
+
+Alle Gartenlampen auf einer Kachel. Im Bild leuchtet genau, was an ist.
+
+- Kurz tippen: Brennt etwas, gehen alle aus, sonst gehen alle an. Lang drücken öffnet das Popup.
+- Popup: jede Lampe einzeln, dazu die Gruppen „Alle“ und, sobald es eine Kugel-Lampe gibt, alle anderen Lampen.
+  Bis zu drei eigene Gruppen, ändern oder löschen per langem Druck auf die Gruppe.
+- Laufzeiten: eine gemeinsame Liste, jede Laufzeit nennt ihre Lampen und Tage. Start als Uhrzeit oder Sonnenuntergang
+  ± Minuten, ohne Ende gilt 23:00, nie über Mitternacht.
+- Feld „Lampen (JSON)“, höchstens acht Einträge. `key` ist der Ordner im Skript, `form` ist `lampe` oder `kugel`:
+
+```json
+[
+    { "key": "lampe1", "name": "Lampe 1", "oid": "shelly.0.SHSW-1#AABBCC#1.Relay0.Switch" },
+    { "key": "kugel", "name": "Kugel", "oid": "shelly.0.SHSW-1#DDEEFF#1.Relay0.Switch", "form": "kugel" }
+]
+```
+
+- Das Schalten nach Zeit übernimmt ein ioBroker-Skript. Es liest `<Ordner>.laufzeiten` und `<Ordner>.gruppen` (JSON)
+  und bestätigt sie mit ack. Je Lampe schreibt es `hand`, `handBis`, `nachtTimer` und `naechsterStart`.
+
 ## Rücksprung
 
 Unsichtbares Widget für die View mit dem Jäger-Menü (ein Mal pro Tablet-Oberfläche).
@@ -244,7 +265,7 @@ Unsichtbares Widget für die View mit dem Jäger-Menü (ein Mal pro Tablet-Oberf
   oder ein Livebild läuft, springt es nicht zurück.
 - Finger auf einem Schieber oder eine offene Eingabe halten den Rücksprung auf, höchstens für das Sicherheitslimit
   (Standard 300 s).
-- Lange Popups (Aquarium, Weihnacht, ioBroker-Status, Stundenplan) melden sich beim Widget an und lassen ihren
+- Lange Popups (Aquarium, Weihnacht, Gartenlicht, ioBroker-Status, Stundenplan) melden sich beim Widget an und lassen ihren
   eigenen Timer weg; Energie, Netzwerk und Auto-Seiten schweigen mit ihrem eigenen Rücksprung. Fehlt das Widget,
   gelten die alten Zeiten. Kurz-Popups (Licht, Dimmer, Rollo, …) schließen weiter nach ihren wenigen Sekunden.
 

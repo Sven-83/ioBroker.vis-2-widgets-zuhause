@@ -249,5 +249,11 @@
     "tablets_label": "Tablets",
     "tablets_name": "Name",
     "tablets_devices": "Tablets (JSON)",
-    "tablets_devices_tip": "List with up to three entries: name, kurz (short sign), basis (data points of the charging script), fully (device of the Fully adapter), dose (Shelly channel), messung (false = plug without power meter)"
+    "tablets_devices_tip": "List with up to three entries: name, kurz (short sign), basis (data points of the charging script), fully (device of the Fully adapter), dose (Shelly channel), messung (false = plug without power meter)",
+    "garten_label": "Garden lights",
+    "garten_base": "Data point folder",
+    "garten_base_tip": "Folder of the script \"gartenlicht\" (laufzeiten, gruppen, <key>.hand …)",
+    "garten_name": "Name",
+    "garten_lamps": "Lamps (JSON)",
+    "garten_lamps_tip": "List of at most eight lamps: key (as in the script), name, oid (switch data point), form (lampe or kugel)"
 }

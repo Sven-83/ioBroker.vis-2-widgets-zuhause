@@ -73,7 +73,8 @@
                     "ZuhauseSpuelmaschine",
                     "ZuhauseBackofen",
                     "ZuhauseWaschmaschine",
-                    "ZuhauseTablets"
+                    "ZuhauseTablets",
+                    "ZuhauseGartenlicht"
                 ]
             }
         },

@@ -83,7 +83,7 @@ const btnOff: React.CSSProperties = {
     color: v('sw-off-fg'),
 };
 const btnOn: React.CSSProperties = { background: v('sw-on'), border: `1px solid ${v('sw-on')}`, color: v('sw-on-fg') };
-const btn = (on: boolean, extra?: React.CSSProperties): React.CSSProperties => ({
+export const btn = (on: boolean, extra?: React.CSSProperties): React.CSSProperties => ({
     height: 44,
     borderRadius: 12,
     fontSize: 15,
@@ -96,7 +96,7 @@ const btn = (on: boolean, extra?: React.CSSProperties): React.CSSProperties => (
 });
 
 /** button that repeats while it is held (plus / minus) */
-function Hold({
+export function Hold({
     label,
     onStep,
     style,
@@ -147,7 +147,7 @@ function Hold({
     );
 }
 
-function Segment<T extends string>({
+export function Segment<T extends string>({
     options,
     value,
     onPick,
@@ -185,7 +185,7 @@ function Segment<T extends string>({
     );
 }
 
-function TimeWheel({
+export function TimeWheel({
     label,
     value,
     onChange,

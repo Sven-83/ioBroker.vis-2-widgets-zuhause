@@ -39,6 +39,7 @@ export default {
                 './ZuhauseBackofen': './src/widgets/ZuhauseBackofen',
                 './ZuhauseWaschmaschine': './src/widgets/ZuhauseWaschmaschine',
                 './ZuhauseTablets': './src/widgets/ZuhauseTablets',
+                './ZuhauseGartenlicht': './src/widgets/ZuhauseGartenlicht',
                 './translations': './src/translations',
             },
             remotes: {},

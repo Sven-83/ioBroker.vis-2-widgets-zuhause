@@ -249,5 +249,11 @@
     "tablets_label": "Tablets",
     "tablets_name": "Name",
     "tablets_devices": "Tablets (JSON)",
-    "tablets_devices_tip": "Liste mit höchstens drei Einträgen: name, kurz, basis (Datenpunkte des Ladeskripts), fully (Gerät im Fully-Adapter), dose (Shelly-Kanal), messung (false = Steckdose ohne Leistungsmessung)"
+    "tablets_devices_tip": "Liste mit höchstens drei Einträgen: name, kurz, basis (Datenpunkte des Ladeskripts), fully (Gerät im Fully-Adapter), dose (Shelly-Kanal), messung (false = Steckdose ohne Leistungsmessung)",
+    "garten_label": "Gartenlicht",
+    "garten_base": "Datenpunkt-Ordner",
+    "garten_base_tip": "Ordner des Skripts „gartenlicht“ (laufzeiten, gruppen, <key>.hand …)",
+    "garten_name": "Name",
+    "garten_lamps": "Lampen (JSON)",
+    "garten_lamps_tip": "Liste mit höchstens acht Lampen: key (wie im Skript), name, oid (Schalt-Datenpunkt), form (lampe oder kugel)"
 }

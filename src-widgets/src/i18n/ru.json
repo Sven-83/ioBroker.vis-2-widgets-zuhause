@@ -249,5 +249,11 @@
     "tablets_label": "Планшеты",
     "tablets_name": "Имя",
     "tablets_devices": "Планшеты (JSON)",
-    "tablets_devices_tip": "Список до трёх записей: name, kurz, basis, fully, dose, messung"
+    "tablets_devices_tip": "Список до трёх записей: name, kurz, basis, fully, dose, messung",
+    "garten_label": "Свет в саду",
+    "garten_base": "Папка точек данных",
+    "garten_base_tip": "Папка скрипта «gartenlicht» (laufzeiten, gruppen, <key>.hand …)",
+    "garten_name": "Имя",
+    "garten_lamps": "Лампы (JSON)",
+    "garten_lamps_tip": "Список до восьми ламп: key, name, oid, form (lampe или kugel)"
 }
