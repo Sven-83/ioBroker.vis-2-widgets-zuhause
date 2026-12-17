@@ -447,8 +447,10 @@ export function phaseActive(ph: Phase): boolean {
 }
 
 /**
- * progress 0–100 for the rings. The adapter reports 100 for a moment at the start and at the stop
- * (11.12.2026) -> only counted while the washer runs, computed from time left / total when known
+ * progress 0–100 for the rings. The washer's own ProgramProgress counts cleanly 0 → 100 (recording 16.12.2026);
+ * EstimatedTotalProgramTime is NOT the whole duration while running (it counts down like the time left), so
+ * time left / total gave ~1 %. The adapter reports 100 for a moment at the start and at the stop (11.12.)
+ * -> 100 only counts in the last minute, otherwise the ring falls back to time left / total.
  */
 export function progressOf(op: string, left: number | undefined, total: number | undefined, reported: unknown): number {
     if (op === 'Finished') {
@@ -457,10 +459,34 @@ export function progressOf(op: string, left: number | undefined, total: number |
     if (op !== 'Run' && op !== 'Pause' && op !== 'ActionRequired') {
         return 0;
     }
-    if (left !== undefined && total && total > 0) {
+    if (typeof reported === 'number' && reported >= 0 && reported < 100) {
+        return Math.round(reported);
+    }
+    if (reported === 100 && left !== undefined && left <= 60) {
+        return 99;
+    }
+    if (left !== undefined && total && total > left) {
         return Math.max(0, Math.min(99, Math.round((1 - left / total) * 100)));
     }
-    return typeof reported === 'number' && reported < 100 ? Math.max(0, Math.round(reported)) : 0;
+    return 0;
+}
+
+/**
+ * Knitterschutz (recording 16.12.2026): 15 min after "Finished" the washer reports Run again for 30 min and then
+ * Finished a second time, without a new program and without the door being opened. The script marks it with
+ * status "knitterschutz"; the widget shows the wash as finished meanwhile.
+ */
+export function shownOp(op: string, scriptStatus: unknown): string {
+    return scriptStatus === 'knitterschutz' && (op === 'Run' || op === 'Pause') ? 'Finished' : op;
+}
+
+/** time the wash finished: the script's fertigUm (first Finished) when it belongs to this end (≤ 3 h before) */
+export function finishedAtOf(opTs: number | undefined, fertigUm: unknown): number | undefined {
+    if (opTs === undefined) {
+        return undefined;
+    }
+    const f = typeof fertigUm === 'number' ? fertigUm : NaN;
+    return f > 0 && f <= opTs + 5_000 && opTs - f < 3 * 3_600_000 ? f : opTs;
 }
 
 /** estimated phase of the wash from the progress (the washer's ProcessPhase is not reliable, 07.12.) */

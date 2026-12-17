@@ -19,6 +19,8 @@ import {
     progOf,
     programName,
     progressOf,
+    shownOp,
+    finishedAtOf,
     PROGS,
     selFromDevice,
     selFor,
@@ -111,12 +113,41 @@ describe('waschmaschine: phase + progress', () => {
     it('progress ignores the short 100 % at start/stop (11.12.)', () => {
         assert.equal(progressOf('Run', undefined, undefined, 100), 0);
         assert.equal(progressOf('Aborting', 0, 12780, 100), 0);
-        assert.equal(progressOf('Run', 6390, 12780, 0), 50);
+        assert.equal(progressOf('Run', 6390, 12780, undefined), 50);
         assert.equal(progressOf('Run', undefined, undefined, 37), 37);
         assert.equal(progressOf('Finished', undefined, undefined, 0), 100);
+        assert.equal(progressOf('Run', 1, 1, 100), 99);
         assert.equal(washPhase(10), 0);
         assert.equal(washPhase(75), 1);
         assert.equal(washPhase(95), 2);
+    });
+});
+
+describe('waschmaschine: recording 16.12.2026', () => {
+    it('ring follows ProgramProgress, not time left / EstimatedTotalProgramTime (both count down)', () => {
+        // 05:32:21: RemainingProgramTime 4440, EstimatedTotalProgramTime 4440, ProgramProgress 50
+        assert.equal(progressOf('Run', 4440, 4440, 50), 50);
+        assert.equal(progressOf('Run', 8880, 8880, 0), 0);
+        // start 07:10:10: 100 for one second with 10740 s left
+        assert.equal(progressOf('Run', 10740, 10740, 100), 0);
+    });
+    it('Knitterschutz (Run again after the end) is shown as finished', () => {
+        assert.equal(shownOp('Run', 'knitterschutz'), 'Finished');
+        assert.equal(shownOp('Pause', 'knitterschutz'), 'Finished');
+        assert.equal(shownOp('Run', 'laeuft'), 'Run');
+        assert.equal(shownOp('Ready', 'knitterschutz'), 'Ready');
+        assert.equal(
+            phase({ connected: true, operation: shownOp('Run', 'knitterschutz'), scriptStatus: 'knitterschutz' }),
+            'fertig',
+        );
+    });
+    it('finish time: first end from the script, also at the second Finished after the Knitterschutz', () => {
+        const first = Date.UTC(2026, 11, 16, 8, 38, 25);
+        assert.equal(finishedAtOf(first + 15 * 60_000, first), first); // Run of the Knitterschutz
+        assert.equal(finishedAtOf(first + 45 * 60_000, first), first); // second Finished
+        assert.equal(finishedAtOf(first + 5 * 3_600_000, first), first + 5 * 3_600_000); // old value: ignored
+        assert.equal(finishedAtOf(first, undefined), first);
+        assert.equal(finishedAtOf(undefined, first), undefined);
     });
 });
 

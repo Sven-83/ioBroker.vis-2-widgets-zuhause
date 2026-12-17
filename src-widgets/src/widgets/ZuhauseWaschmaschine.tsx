@@ -40,6 +40,8 @@ import {
     progOf,
     programName,
     progressOf,
+    shownOp,
+    finishedAtOf,
     secondsLeft,
     type Sel,
     selFromDevice,
@@ -208,7 +210,7 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
                 ids.push(this.dev(`${SEL_OPT}${folder}.${n}`));
             }
         }
-        for (const s of ['status', 'grund', 'wartung', 'waeschen.gesamt', 'letzterStart']) {
+        for (const s of ['status', 'grund', 'wartung', 'waeschen.gesamt', 'letzterStart', 'fertigUm']) {
             ids.push(`${this.basis}.${s}`);
         }
         void this.watcher?.watch(ids.filter(Boolean));
@@ -328,12 +330,13 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
         const d = this.state.rxData;
         const now = this.state.zhNow;
         const name = d.label || 'Waschm.';
-        const op = enumTail(this.val(this.dev(DP.operation)));
         const scriptStatus = this.val(`${this.basis}.status`);
+        // Knitterschutz after the end (Run again without a new program) is shown as finished (16.12.2026)
+        const op = shownOp(enumTail(this.val(this.dev(DP.operation))), scriptStatus);
         const grund = String(this.val(`${this.basis}.grund`) ?? '');
         const ph = phase({
             connected: this.val(this.dev(DP.connected)),
-            operation: this.val(this.dev(DP.operation)),
+            operation: op,
             scriptStatus,
         });
         const offline = ph === 'offline';
@@ -352,7 +355,7 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
         const endAt = finLeft !== undefined ? now + finLeft * 1000 : undefined;
         const startAt = endAt !== undefined && total ? endAt - total * 1000 : undefined;
         const opSnap = this.snap(this.dev(DP.operation));
-        const finishedAt = op === 'Finished' ? opSnap?.ts : undefined;
+        const finishedAt = op === 'Finished' ? finishedAtOf(opSnap?.ts, this.val(`${this.basis}.fertigUm`)) : undefined;
 
         // care
         const care = careItems(this.val(`${this.basis}.wartung`), now);
