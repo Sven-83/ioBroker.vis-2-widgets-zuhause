@@ -180,7 +180,25 @@ export function Frame({
                     boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
                 }}
             >
-                <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
+                <div
+                    style={{
+                        display: 'flex',
+                        alignItems: 'center',
+                        gap: 10,
+                        // phone: the popup scrolls, the header with "✕" stays (18.12.)
+                        ...(r
+                            ? {
+                                  position: 'sticky',
+                                  top: -16,
+                                  zIndex: 5,
+                                  flex: 'none',
+                                  margin: '-16px -16px 0',
+                                  padding: '16px 16px 8px',
+                                  background: v('card'),
+                              }
+                            : {}),
+                    }}
+                >
                     <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
                         <span style={{ fontSize: 12, letterSpacing: '0.1em', fontWeight: 600, color: v('text-2') }}>
                             {kind}

@@ -14,6 +14,8 @@ import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetSt
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
 import { CountUp, WARN_PATH } from '../components/Fahrzeug';
+import { SchmalMelder } from '../components/Schmal';
+import { SchmalSeite, schmalAktiv, schmalBreite } from '../components/SchmalSeite';
 import { WallboxRow, ensureWallboxStyles } from '../components/Wallbox';
 import {
     DAY_MS,
@@ -73,6 +75,7 @@ import {
 } from '../lib/fahrzeuge';
 import type { Snapshot } from '../lib/watch';
 import { formatNumber } from '../lib/model';
+import type { SchmalLage } from '../lib/schmal';
 import { ensureStyles, fonts } from '../lib/theme';
 import {
     MOTION_FIELDS,
@@ -342,6 +345,47 @@ const CSS = `
 .za.za-still *{animation:none!important;transition:none!important}
 .za.za-still .za-st{opacity:1;transform:none}
 .za.za-still .rumpf,.za.za-still .zieh{stroke-dashoffset:0}
+/* phone (components/SchmalSeite): the same cards below each other, small print a little bigger */
+.zss .za{position:static;width:auto;height:auto;display:flex;flex-direction:column;gap:10px}
+.zss .za-karte{position:static;width:auto;height:auto;padding:14px}
+.zss .za-titel{font-size:15px;flex-wrap:wrap}
+.zss .za-titel .r,.zss .za-feld h3 .r{font-size:12px}
+.zss .za-meldungen{margin:0;flex-wrap:wrap}
+.zss .za-meldung{height:36px;font-size:13.5px}
+.zss .za-tank{flex-direction:column;gap:14px}
+.zss .za-werte{align-self:stretch;gap:12px 14px}
+.zss .za-werte>div{font-size:12px;letter-spacing:.03em}
+.zss .za-werte b{font-size:25px}
+.zss .za-werte b small{font-size:14px}
+.zss .za-zustand{gap:18px;align-items:center}
+.zss .za-status{gap:7px}
+.zss .za-st{font-size:13.5px}
+.zss .za-ts{padding:8px 10px}
+.zss .za-ts .txt b{font-size:14.5px}
+.zss .za-ts .txt span{font-size:12px}
+.zss .za-ts .preis b{font-size:25px}
+.zss .za-ts .preis span{font-size:11px}
+.zss .za-tipp{font-size:13px;white-space:normal;align-items:flex-start;line-height:1.35}
+.zss .za-letzte{font-size:13px;margin-top:12px}
+.zss .za-letzte b{font-size:15px}
+.zss .za-auswertung{padding:0;background:none;border:0;display:flex;flex-direction:column;gap:10px}
+.zss .za-feld{background:var(--card,#2b2b2f);border-radius:var(--radius-card,18px);padding:14px}
+.zss .za-feld h3{font-size:15px;flex-wrap:wrap}
+.zss .za-echt,.zss .za-sammelt{font-size:11px}
+.zss .za-gross{font-size:27px;white-space:normal;line-height:1.15}
+.zss .za-gross small{font-size:13px}
+.zss .za-leg{font-size:12px;flex-wrap:wrap;gap:4px 12px;margin-top:10px}
+.zss .za-verlauf text,.zss .za-kurven text{font-size:11.5px}
+.zss .za-stunden .h label,.zss .za-km .w label,.zss .za-balken .w label,.zss .za-monate .m label{font-size:11px}
+.zss .za-balken .w>span.wert,.zss .za-monate .m>span.wert{font-size:11px}
+.zss .za-balken,.zss .za-monate,.zss .za-km{gap:5px}
+.zss .za-monate{margin-top:26px}
+.zss .za-zaehler{font-size:13px}
+.zss .za-zaehler b{font-size:15px}
+.zss .za-leer{height:auto;padding:22px 0;font-size:13.5px}
+.zss .za-reiter{margin:0;display:grid;grid-template-columns:1fr 1fr}
+.zss .za-reiter button{height:44px;border-radius:13px;font-size:15px}
+.zss .za-reiter button.an{background:var(--sw-on,#f2c14e);border-color:var(--sw-on,#f2c14e);color:var(--sw-on-fg,#2a2108)}
 @media (prefers-reduced-motion:reduce){.za *{animation:none!important;transition:none!important}.za .za-st{opacity:1;transform:none}.za .rumpf,.za .zieh{stroke-dashoffset:0}}
 `;
 
@@ -386,6 +430,7 @@ interface AutoState extends VisRxWidgetState {
     zaTab: Tab;
     /** tapped bar ("<field>:<period>"), shows its kWh and € */
     zaPick: string | null;
+    zaSchmal: SchmalLage | null;
 }
 
 // ---------------------------------------------------------------- small parts
@@ -462,7 +507,15 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
 
     constructor(props: VisRxWidgetProps) {
         super(props);
-        this.state = { ...this.state, zaScale: 1, zaNow: Date.now(), zaShown: false, zaTab: 'woche', zaPick: null };
+        this.state = {
+            ...this.state,
+            zaScale: 1,
+            zaNow: Date.now(),
+            zaShown: false,
+            zaTab: 'woche',
+            zaPick: null,
+            zaSchmal: null,
+        };
     }
 
     static getWidgetInfo(): RxWidgetInfo {
@@ -640,6 +693,12 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
 
     private touched = (): void => {
         this.lastTouch = Date.now();
+    };
+
+    private onSchmal = (lage: SchmalLage | null): void => {
+        if (lage !== this.state.zaSchmal) {
+            this.setState({ zaSchmal: lage });
+        }
     };
 
     private back = (): void => {
@@ -1083,14 +1142,13 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
 
     // ---------------------------------------------------------------- render: evaluation
 
-    private renderPriceChart(lang: string): React.JSX.Element {
+    private renderPriceChart(lang: string, cw = 560): React.JSX.Element {
         const stations = this.stations();
         const series: PricePoint[][] = stations.map(n => parseSeries(this.s(n, 'history7d')));
         const names = stations.map(n => text(this.s(n, 'name')) || `Tankstelle ${n}`);
         const t1 = this.state.zaNow;
         const t0 = t1 - WEEK_MS;
         const range = priceRange(series);
-        const cw = 560;
         const ch = 132;
         const head = (
             <h3>
@@ -1701,12 +1759,11 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
         );
     }
 
-    private renderConsumption(tab: Tab, lang: string): React.JSX.Element {
+    private renderConsumption(tab: Tab, lang: string, cw = 300): React.JSX.Element {
         const { ford } = this.periods(tab);
         const points = ford.slice(tab === 'woche' ? -7 : -12).filter(w => w.kwhPer100 !== null);
         const avg = num(this.v('history.energyConsumption'));
         const last = points[points.length - 1];
-        const cw = 300;
         const ch = 112;
         const enough = points.length >= 2;
         let chart: React.JSX.Element | null = null;
@@ -1911,17 +1968,80 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
         const bestRating = bestOpen !== undefined ? text(this.s(bestOpen, 'rating')) : '';
         const bars = hourBars(combineProfiles(stations.map(n => parseProfile(this.s(n, 'hourProfile')))));
 
+        const color = drive === 'ev' ? EV : FUEL;
+        const lage = schmalAktiv(this.state.zaSchmal, this.props.view, !!this.props.editMode);
+        if (lage) {
+            const ts = num(this.v('lastUpdate'));
+            const cw = schmalBreite(lage);
+            return (
+                <div
+                    ref={this.box}
+                    style={{ position: 'relative', width: '100%', height: '100%' }}
+                >
+                    <SchmalMelder onChange={this.onSchmal} />
+                    <SchmalSeite
+                        lage={lage}
+                        titel={
+                            <>
+                                <i style={{ width: 10, height: 10, borderRadius: '50%', background: color }} />
+                                {name}
+                            </>
+                        }
+                        unter={[modelLine(this.v('model'), this.v('engineType')), ts !== null ? dateTime(ts) : '']
+                            .filter(Boolean)
+                            .join(' · ')}
+                        onZurueck={this.back}
+                        onTouch={this.touched}
+                    >
+                        <div className={['za', levelClass, motion ? '' : 'za-still'].filter(Boolean).join(' ')}>
+                            {warnings.length ? (
+                                <div className="za-meldungen">
+                                    {warnings.map((w, i) => (
+                                        <Meldung
+                                            key={`${w.key}-${i}`}
+                                            w={w}
+                                            lang={lang}
+                                        />
+                                    ))}
+                                </div>
+                            ) : null}
+                            {drive === 'ev' ? (
+                                <>
+                                    {this.renderBattery(motion, warnings, lang)}
+                                    {this.renderCharging(lang)}
+                                    {this.renderCondition(warnings, lang)}
+                                    {this.renderTabs()}
+                                    {this.renderCharged(this.state.zaTab, lang, motion)}
+                                    {this.renderCost(this.state.zaTab, lang, motion)}
+                                    {this.renderConsumption(this.state.zaTab, lang, cw)}
+                                </>
+                            ) : (
+                                <>
+                                    {this.renderLevel(level, cheapest, warnings, lang, motion, bestRating)}
+                                    {this.renderStations(bars, level, lang)}
+                                    {this.renderCondition(warnings, lang)}
+                                    {this.renderPriceChart(lang, cw)}
+                                    {this.renderHours(bars, lang, motion)}
+                                    {this.renderKm(lang, motion)}
+                                </>
+                            )}
+                        </div>
+                    </SchmalSeite>
+                </div>
+            );
+        }
         return (
             <div
                 ref={this.box}
                 onPointerDownCapture={this.touched}
                 style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}
             >
+                <SchmalMelder onChange={this.onSchmal} />
                 <div
                     className={['za', levelClass, motion ? '' : 'za-still'].filter(Boolean).join(' ')}
                     style={{ transform: `scale(${this.state.zaScale})` }}
                 >
-                    {this.renderHead(name, drive === 'ev' ? '#6fe08a' : FUEL, warnings, lang)}
+                    {this.renderHead(name, color, warnings, lang)}
                     {drive === 'ev' ? (
                         <>
                             {this.renderBattery(motion, warnings, lang)}

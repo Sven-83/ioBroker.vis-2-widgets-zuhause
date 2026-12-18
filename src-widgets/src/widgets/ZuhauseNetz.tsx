@@ -12,6 +12,8 @@ import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetSt
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
 import { Scaled } from '../components/Scaled';
+import { SchmalMelder } from '../components/Schmal';
+import { SchmalSeite, schmalAktiv } from '../components/SchmalSeite';
 import { TILE_BASE, Tile } from '../components/Tile';
 import {
     KACHEL_STATUS,
@@ -27,9 +29,11 @@ import {
     parseTopologie,
     tempo,
     type KachelZustand,
+    type NetzKante,
     type NetzKnoten,
     type NetzTopologie,
 } from '../lib/netz';
+import type { SchmalLage } from '../lib/schmal';
 import { ensureStyles, fonts } from '../lib/theme';
 import {
     MOTION_FIELDS,
@@ -66,6 +70,7 @@ interface NetzState extends VisRxWidgetState {
     znScale: number;
     znAuswahl: string;
     znTick: number;
+    znSchmal: SchmalLage | null;
 }
 
 // ---------------------------------------------------------------- icons (24 grid, stroke 1.7)
@@ -236,6 +241,21 @@ const CSS = `
 .zn-det .zn-hin{margin-top:12px;font-size:13px;padding:8px 10px;border-radius:10px}
 .zn-det .zn-hin.gelb{color:${YELLOW};border:1px solid #6b5a22}
 .zn-det .zn-hin.rot{color:var(--warn-fg,#ffb3b3);border:1px solid var(--warn-bd,#e5484d)}
+.zns-kpis{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px}
+.zns-kpis .zn-kpi{min-width:0;padding:10px 12px;border-radius:14px}
+.zns-kpis .zn-over{letter-spacing:.05em}
+.zns-liste{display:flex;flex-direction:column}
+.zns-zeile{position:relative;padding-top:8px}
+.zns-ast{position:absolute;pointer-events:none;border-left:2px solid #4f4f56;top:0;bottom:0}
+.zns-ast.ecke{bottom:auto;height:36px;width:13px;border-bottom:2px solid #4f4f56;border-bottom-left-radius:9px}
+.zns-k{display:flex;align-items:center;gap:10px;width:100%;min-height:56px;padding:7px 12px;border-radius:14px;border:1.5px solid;text-align:left;font-family:${fonts.text};cursor:pointer;touch-action:manipulation}
+.zns-k svg{width:27px;height:27px;flex:none;fill:none;stroke:currentColor;stroke-width:1.7;stroke-linecap:round;stroke-linejoin:round}
+.zns-k span{flex:1;min-width:0}
+.zns-k b{display:block;font-size:15.5px;font-weight:600;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zns-k small{display:block;font-size:12.5px;line-height:1.25}
+.zns-k em{flex:none;font-style:normal;font-size:11px;font-weight:700;border-radius:8px;padding:2px 7px;background:${YELLOW};color:#2a2108}
+.zns-k i{flex:none;width:9px;height:9px;border-radius:50%}
+.zss .zn-det{position:relative;right:auto;top:auto;width:auto;margin-top:6px;box-shadow:none}
 `;
 
 function ensureNetzStyles(): void {
@@ -283,7 +303,7 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
 
     constructor(props: VisRxWidgetProps) {
         super(props);
-        this.state = { ...this.state, znScale: 1, znAuswahl: '', znTick: 0 };
+        this.state = { ...this.state, znScale: 1, znAuswahl: '', znTick: 0, znSchmal: null };
     }
 
     static getWidgetInfo(): RxWidgetInfo {
@@ -498,7 +518,8 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
     private waehle = (id: string): void => {
         const neu = this.state.znAuswahl === id ? '' : id;
         this.setState({ znAuswahl: neu });
-        if (neu) {
+        // in the list on the phone the details stay open
+        if (neu && !this.state.znSchmal) {
             this.detailZeit();
         }
     };
@@ -613,6 +634,65 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
             farbe = YELLOW;
             cls = 'zh-a-ring';
         }
+        const kpis = (
+            <>
+                <div className={`zn-kpi${aus.length ? ' rot' : ''}`}>
+                    <div className="zn-over">Online</div>
+                    <b>
+                        {real.length - aus.length - folge.length}
+                        <small>{` / ${real.length}`}</small>
+                    </b>
+                </div>
+                <div className={`zn-kpi${langsam.length ? ' gelb' : ''}`}>
+                    <div className="zn-over">Langsam</div>
+                    <b>{langsam.length}</b>
+                </div>
+                <div className={`zn-kpi${updates.length ? ' gelb' : ''}`}>
+                    <div className="zn-over">Updates</div>
+                    <b>{updates.length}</b>
+                </div>
+            </>
+        );
+        const lage = schmalAktiv(this.state.znSchmal, this.props.view, !!this.props.editMode);
+        if (lage) {
+            return (
+                <div
+                    ref={this.box}
+                    style={{ width: '100%', height: '100%', position: 'relative' }}
+                >
+                    <SchmalMelder onChange={this.onSchmal} />
+                    <SchmalSeite
+                        lage={lage}
+                        className={levelClass}
+                        titel="Netzwerk"
+                        unter={
+                            <>
+                                <span
+                                    className={`zn-led ${cls}`}
+                                    style={{
+                                        display: 'inline-block',
+                                        width: 8,
+                                        height: 8,
+                                        marginRight: 6,
+                                        background: farbe,
+                                    }}
+                                />
+                                {titel}
+                            </>
+                        }
+                        onZurueck={() => this.go(d.zurueck)}
+                        onTouch={() => (this.letzteAktion = Date.now())}
+                    >
+                        <div className="zns-kpis">{kpis}</div>
+                        {topo && topo.nodes.length ? (
+                            this.renderBaum(topo)
+                        ) : (
+                            <div className="zn-leer">Noch keine Daten vom Adapter</div>
+                        )}
+                    </SchmalSeite>
+                </div>
+            );
+        }
         return (
             <div
                 ref={this.box}
@@ -622,6 +702,7 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
                 onPointerUpCapture={this.losgelassen}
                 onPointerCancelCapture={() => (this.wisch = null)}
             >
+                <SchmalMelder onChange={this.onSchmal} />
                 <div
                     className="zn"
                     style={{ transform: `scale(${this.state.znScale})` }}
@@ -653,21 +734,7 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
                                 {titel}
                             </h1>
                         </div>
-                        <div className={`zn-kpi${aus.length ? ' rot' : ''}`}>
-                            <div className="zn-over">Online</div>
-                            <b>
-                                {real.length - aus.length - folge.length}
-                                <small>{` / ${real.length}`}</small>
-                            </b>
-                        </div>
-                        <div className={`zn-kpi${langsam.length ? ' gelb' : ''}`}>
-                            <div className="zn-over">Langsam</div>
-                            <b>{langsam.length}</b>
-                        </div>
-                        <div className={`zn-kpi${updates.length ? ' gelb' : ''}`}>
-                            <div className="zn-over">Updates</div>
-                            <b>{updates.length}</b>
-                        </div>
+                        {kpis}
                     </header>
                     <section className="zn-karte">
                         <div className="zn-hd">
@@ -698,6 +765,119 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
                 </div>
             </div>
         );
+    }
+
+    private onSchmal = (lage: SchmalLage | null): void => {
+        if (lage !== this.state.znSchmal) {
+            this.setState({ znSchmal: lage });
+        }
+    };
+
+    /** second line of a device card */
+    private static unterzeile(n: NetzKnoten, kante: NetzKante | undefined): string {
+        if (n.state === 'degraded' && kante && kante.type !== 'wireless') {
+            return `${tempo(kante.speed)} – langsamer als gewohnt`;
+        }
+        if (n.state === 'offline') {
+            return 'ausgefallen';
+        }
+        if (n.state === 'consequence') {
+            return 'nicht erreichbar';
+        }
+        if (n.state === 'busy') {
+            return 'Update läuft';
+        }
+        if (n.virtual) {
+            return n.name ? 'kein UniFi-Gerät' : 'z. B. Powerline';
+        }
+        return n.role === 'switch' ? 'Switch' : n.model;
+    }
+
+    /** iPhone app, folded (18.12.2026): the map as an indented list, the details open below the tapped device */
+    private renderBaum(topo: NetzTopologie): React.JSX.Element {
+        const byId = new Map(topo.nodes.map(n => [n.id, n]));
+        const { pos } = anordnen(topo);
+        const eltern = new Map(topo.edges.map(e => [e.to, e]));
+        const zeilen: React.ReactNode[] = [];
+        const gesehen = new Set<string>();
+        const STUFE = 18;
+        // weiter: for every level above, whether its line goes on below this row
+        const geh = (n: NetzKnoten, weiter: boolean[]): void => {
+            if (gesehen.has(n.id)) {
+                return;
+            }
+            gesehen.add(n.id);
+            const kante = eltern.get(n.id);
+            const look = LOOK[n.virtual ? 'virtual' : n.state] || LOOK.ok;
+            const tiefe = weiter.length;
+            const verbindung = kante ? kantenText(kante, n) : '';
+            const kinder = topo.edges
+                .filter(e => e.from === n.id && byId.has(e.to) && !gesehen.has(e.to))
+                .map(e => byId.get(e.to) as NetzKnoten)
+                .sort((a, b) => (pos[a.id]?.x ?? 0) - (pos[b.id]?.x ?? 0));
+            zeilen.push(
+                <div
+                    key={n.id}
+                    className="zns-zeile"
+                    style={{ paddingLeft: tiefe * STUFE }}
+                >
+                    {weiter.map((w, i) =>
+                        w || i === tiefe - 1 ? (
+                            <React.Fragment key={i}>
+                                {w ? (
+                                    <div
+                                        className="zns-ast"
+                                        style={{ left: i * STUFE + 6 }}
+                                    />
+                                ) : null}
+                                {i === tiefe - 1 ? (
+                                    <div
+                                        className="zns-ast ecke"
+                                        style={{ left: i * STUFE + 6 }}
+                                    />
+                                ) : null}
+                            </React.Fragment>
+                        ) : null,
+                    )}
+                    <button
+                        type="button"
+                        className="zns-k"
+                        aria-expanded={this.state.znAuswahl === n.id}
+                        style={{
+                            background: look.bg === 'none' ? 'transparent' : look.bg,
+                            borderColor: look.bd,
+                            borderStyle: look.dash ? 'dashed' : 'solid',
+                            color: look.fg,
+                        }}
+                        onClick={() => this.waehle(n.id)}
+                    >
+                        <svg
+                            viewBox="0 0 24 24"
+                            aria-hidden
+                        >
+                            <path d={ICON[n.virtual ? 'unknownSwitch' : n.role] || ICON.accessPoint} />
+                        </svg>
+                        <span>
+                            <b>{kartenName(n)}</b>
+                            <small style={{ color: look.sub }}>
+                                {[ZuhauseNetz.unterzeile(n, kante), verbindung].filter(Boolean).join(' · ')}
+                            </small>
+                        </span>
+                        {n.updatable ? <em>UPDATE</em> : null}
+                        {look.led ? (
+                            <i
+                                className={look.cls}
+                                style={{ background: look.led }}
+                            />
+                        ) : null}
+                    </button>
+                    {this.state.znAuswahl === n.id ? this.renderDetails(topo) : null}
+                </div>,
+            );
+            kinder.forEach((k, i) => geh(k, [...weiter, i < kinder.length - 1]));
+        };
+        topo.nodes.filter(n => !eltern.has(n.id)).forEach(n => geh(n, []));
+        return <div className="zns-liste">{zeilen}</div>;
     }
 
     private renderKarte(topo: NetzTopologie, fluss: boolean): React.JSX.Element {
@@ -813,22 +993,7 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
             const x = p.x - S.breite / 2;
             const y = p.y - S.hoehe / 2;
             const kante = topo.edges.find(e => e.to === n.id);
-            let sub = n.virtual
-                ? n.name
-                    ? 'kein UniFi-Gerät'
-                    : 'z. B. Powerline'
-                : n.role === 'switch'
-                  ? 'Switch'
-                  : n.model;
-            if (n.state === 'degraded' && kante && kante.type !== 'wireless') {
-                sub = `${tempo(kante.speed)} – langsamer als gewohnt`;
-            } else if (n.state === 'offline') {
-                sub = 'ausgefallen';
-            } else if (n.state === 'consequence') {
-                sub = 'nicht erreichbar';
-            } else if (n.state === 'busy') {
-                sub = 'Update läuft';
-            }
+            const sub = ZuhauseNetz.unterzeile(n, kante);
             const gewaehlt = this.state.znAuswahl === n.id;
             return (
                 <g

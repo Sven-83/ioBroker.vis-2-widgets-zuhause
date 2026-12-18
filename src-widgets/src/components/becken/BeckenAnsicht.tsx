@@ -755,6 +755,10 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                     alignItems: 'center',
                     gap: 10,
                     padding: '16px 16px 12px',
+                    // the view scrolls, the head with "✕" stays (18.12.)
+                    position: 'sticky',
+                    top: 0,
+                    zIndex: 5,
                     background: v('card'),
                     color: v('text'),
                     fontFamily: 'Barlow, system-ui, sans-serif',

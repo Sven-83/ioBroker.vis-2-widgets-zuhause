@@ -8,6 +8,8 @@
  * - "kachel": the energy card of the start page (Netz, Solar, Akku), warns when the cloud is gone or
  *   the battery is empty; a tap opens the energy page (inside a ZuhauseSeiten frame when there is one).
  *
+ * In the narrow mode of the iPhone app (lib/schmal.ts) the page is laid out in one column for the phone.
+ *
  * The bk215 data points are not attribute fields, the widget subscribes them itself (StateWatcher).
  */
 import React from 'react';
@@ -15,6 +17,8 @@ import React from 'react';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
+import { SchmalMelder } from '../components/Schmal';
+import { SchmalSeite, schmalAktiv, schmalBreite } from '../components/SchmalSeite';
 import {
     ZEITRAEUME,
     ZEITRAUM_TEXT,
@@ -40,6 +44,7 @@ import {
     type Zeitraum,
 } from '../lib/energie';
 import { formatNumber } from '../lib/model';
+import type { SchmalLage } from '../lib/schmal';
 import { ensureStyles, fonts, v } from '../lib/theme';
 import { PREFIX, SET_INFO, motionClass, requestTab, ruecksprungZentral } from '../lib/vis';
 import { StateWatcher } from '../lib/watch';
@@ -75,6 +80,7 @@ interface EnergieState extends VisRxWidgetState {
     zePrognose: Prognose | null;
     zeScale: number;
     zeTick: number;
+    zeSchmal: SchmalLage | null;
 }
 
 const LIVE = [
@@ -220,6 +226,27 @@ const CSS = `
 @keyframes ze-puls{from{stroke-dashoffset:var(--ze-p,50)}to{stroke-dashoffset:0}}
 .zh-still .ze-puls{animation:none;opacity:0}
 @media (prefers-reduced-motion:reduce){.ze-puls{animation:none;opacity:0}}
+.zes .ze-card{padding:14px}
+.zes .ze-big{font-size:40px;margin-top:6px}
+.zes .ze-sub{white-space:normal}
+.zes .ze-plot svg,.zes svg{touch-action:pan-y}
+.zes-werte{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));margin-top:8px}
+.zes-werte div{display:flex;flex-direction:column;align-items:center;gap:2px;min-width:0}
+.zes-werte b{font:600 23px/1 ${NUM};white-space:nowrap}
+.zes-werte span{display:flex;align-items:center;gap:5px;font-size:12px;color:var(--text-2,#a3a19a);white-space:nowrap}
+.zes-werte i{width:8px;height:8px;border-radius:2px}
+.zes-werte em{font:500 12px 'Zuhause Barlow',Barlow,system-ui,sans-serif;color:var(--text-2,#a3a19a);white-space:nowrap}
+.zes-prog{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:12px}
+.zes-prog div{background:var(--sw-off-bg,#333338);border-radius:12px;padding:8px 12px;font-size:12px;color:var(--text-2,#a3a19a)}
+.zes-prog b{display:block;font:600 22px/1.15 ${NUM};color:var(--text,#ece9e1)}
+.zes .ze-row{grid-template-columns:134px 1fr 52px}
+.zes .ze-tabs{display:grid;grid-template-columns:repeat(5,auto);gap:5px}
+.zes .ze-tab{height:44px;padding:0 4px;font-size:14px;border-radius:13px;white-space:nowrap}
+.zes .ze-leg{justify-content:flex-start;margin:12px 0 10px}
+.zes .ze-sum{padding:0;border:0;margin-top:14px;gap:8px}
+.zes .ze-kv b{font-size:21px}
+.zes .ze-kv.gross b{font-size:28px}
+.zes .ze-hinweis{margin-top:4px}
 `;
 
 function ensureEnergieStyles(): void {
@@ -255,6 +282,7 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
             zePrognose: null,
             zeScale: 1,
             zeTick: 0,
+            zeSchmal: null,
         };
     }
 
@@ -869,7 +897,8 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
         const h = this.props.editMode ? null : this.hinweis();
         const sync = Number(this.val('info.lastSync')) || 0;
         const p = this.state.zePrognose;
-        return (
+        const lage = schmalAktiv(this.state.zeSchmal, this.props.view, !!this.props.editMode);
+        const seite = (
             <div
                 ref={this.box}
                 className={levelClass}
@@ -880,7 +909,10 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
             >
                 <div
                     className="ze"
-                    style={{ transform: `scale(${this.state.zeScale})` }}
+                    style={{
+                        transform: `scale(${this.state.zeScale})`,
+                        visibility: lage ? 'hidden' : undefined,
+                    }}
                 >
                     <header className="ze-kopf">
                         {d.zurueck ? (
@@ -924,9 +956,65 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                 </div>
             </div>
         );
+        return (
+            <>
+                {seite}
+                <SchmalMelder onChange={this.onSchmal} />
+                {/* outside of the page: its swipe to the right must not fire while a finger reads the chart */}
+                {lage
+                    ? this.renderSchmal(
+                          lage,
+                          f,
+                          lang,
+                          now,
+                          levelClass,
+                          h ? h.text : sync ? `Cloud · Stand ${uhrzeit(sync, now).replace('morgen ', '')}` : 'Cloud',
+                          h?.art === 'cloud',
+                      )
+                    : null}
+            </>
+        );
     }
 
-    private renderFluss(f: ReturnType<typeof fluss>, lang: string): React.JSX.Element {
+    private onSchmal = (lage: SchmalLage | null): void => {
+        if (lage !== this.state.zeSchmal) {
+            this.setState({ zeSchmal: lage });
+        }
+    };
+
+    /**
+     * iPhone app, folded (Sven 18.12.2026: the shrunken page is not usable): one column over the page with the
+     * flow, battery, solar and the chart in phone size.
+     */
+    private renderSchmal(
+        lage: SchmalLage,
+        f: ReturnType<typeof fluss>,
+        lang: string,
+        now: Date,
+        levelClass: string,
+        stand: string,
+        warn: boolean,
+    ): React.JSX.Element {
+        const breite = schmalBreite(lage);
+        return (
+            <SchmalSeite
+                lage={lage}
+                className={`zes ${levelClass}`}
+                titel="Energie"
+                unter={stand}
+                warn={warn}
+                onZurueck={() => this.go(this.state.rxData.zurueck)}
+                onTouch={() => (this.letzteAktion = Date.now())}
+            >
+                {this.renderFluss(f, lang, true)}
+                {this.renderChart(lang, now, breite)}
+                {this.renderAkku(f, lang, now, breite)}
+                {this.renderSolar(f, lang, true)}
+            </SchmalSeite>
+        );
+    }
+
+    private renderFluss(f: ReturnType<typeof fluss>, lang: string, schmal = false): React.JSX.Element {
         const socNum = Number(this.val('live.soc'));
         const soc = Number.isFinite(socNum) ? Math.max(0, Math.min(100, socNum)) : null;
         const module = parseModule(this.val('live.moduleSoc'));
@@ -971,26 +1059,28 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
             name: string,
             anchor: 'start' | 'middle' | 'end' = 'middle',
             gross = 20,
-        ): React.JSX.Element => (
-            <>
-                <text
-                    x={x}
-                    y={y}
-                    textAnchor={anchor}
-                    style={{ font: `600 ${gross}px ${NUM}`, fill: 'var(--text,#ece9e1)' }}
-                >
-                    {wert}
-                </text>
-                <text
-                    x={x}
-                    y={y + 16}
-                    textAnchor={anchor}
-                    className="ze-fl"
-                >
-                    {name}
-                </text>
-            </>
-        );
+        ): React.JSX.Element | null =>
+            // phone: too small inside the drawing, the values stand below it
+            schmal ? null : (
+                <>
+                    <text
+                        x={x}
+                        y={y}
+                        textAnchor={anchor}
+                        style={{ font: `600 ${gross}px ${NUM}`, fill: 'var(--text,#ece9e1)' }}
+                    >
+                        {wert}
+                    </text>
+                    <text
+                        x={x}
+                        y={y + 16}
+                        textAnchor={anchor}
+                        className="ze-fl"
+                    >
+                        {name}
+                    </text>
+                </>
+            );
         const strich = 'var(--sw-off-bd,#44444a)';
         return (
             <div className="ze-card ze-flow">
@@ -998,9 +1088,9 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                     <span>Jetzt</span>
                 </div>
                 <svg
-                    viewBox="0 0 480 250"
-                    width={480}
-                    height={250}
+                    viewBox={schmal ? '14 22 462 218' : '0 0 480 250'}
+                    width={schmal ? '100%' : 480}
+                    height={schmal ? undefined : 250}
                     style={{ display: 'block', marginTop: 4, overflow: 'visible' }}
                 >
                     <defs>
@@ -1225,22 +1315,26 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                             </g>
                         );
                     })}
-                    <text
-                        x={(stapel.l + stapel.r) / 2}
-                        y={stapel.o - 22}
-                        textAnchor="middle"
-                        style={{ font: `600 20px ${NUM}`, fill: 'var(--text,#ece9e1)' }}
-                    >
-                        {soc !== null ? `${formatNumber(soc, 0, lang)} %` : '–'}
-                    </text>
-                    <text
-                        x={(stapel.l + stapel.r) / 2}
-                        y={stapel.o - 7}
-                        textAnchor="middle"
-                        className="ze-fl"
-                    >
-                        {an(akkuW) ? `+${watt(akkuW, lang)}` : an(-akkuW) ? `−${watt(-akkuW, lang)}` : 'Akku'}
-                    </text>
+                    {schmal ? null : (
+                        <>
+                            <text
+                                x={(stapel.l + stapel.r) / 2}
+                                y={stapel.o - 22}
+                                textAnchor="middle"
+                                style={{ font: `600 20px ${NUM}`, fill: 'var(--text,#ece9e1)' }}
+                            >
+                                {soc !== null ? `${formatNumber(soc, 0, lang)} %` : '–'}
+                            </text>
+                            <text
+                                x={(stapel.l + stapel.r) / 2}
+                                y={stapel.o - 7}
+                                textAnchor="middle"
+                                className="ze-fl"
+                            >
+                                {an(akkuW) ? `+${watt(akkuW, lang)}` : an(-akkuW) ? `−${watt(-akkuW, lang)}` : 'Akku'}
+                            </text>
+                        </>
+                    )}
 
                     {/* inverter */}
                     <rect
@@ -1260,29 +1354,63 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                         strokeWidth={1.5}
                         strokeLinecap="round"
                     />
-                    <text
-                        x={(wr.l + wr.r) / 2}
-                        y={wr.u + 16}
-                        textAnchor="middle"
-                        style={{ font: `600 15px ${NUM}`, fill: 'var(--text,#ece9e1)' }}
-                    >
-                        {watt(f.wrW, lang)}
-                    </text>
-                    <text
-                        x={(wr.l + wr.r) / 2}
-                        y={wr.u + 28}
-                        textAnchor="middle"
-                        className="ze-fl"
-                        style={{ fontSize: 11 }}
-                    >
-                        WR
-                    </text>
+                    {schmal ? null : (
+                        <>
+                            <text
+                                x={(wr.l + wr.r) / 2}
+                                y={wr.u + 16}
+                                textAnchor="middle"
+                                style={{ font: `600 15px ${NUM}`, fill: 'var(--text,#ece9e1)' }}
+                            >
+                                {watt(f.wrW, lang)}
+                            </text>
+                            <text
+                                x={(wr.l + wr.r) / 2}
+                                y={wr.u + 28}
+                                textAnchor="middle"
+                                className="ze-fl"
+                                style={{ fontSize: 11 }}
+                            >
+                                WR
+                            </text>
+                        </>
+                    )}
                 </svg>
+                {schmal ? (
+                    <div className="zes-werte">
+                        {(
+                            [
+                                ['Solar', watt(f.solarW, lang), C.solar, ''],
+                                [
+                                    'Akku',
+                                    soc !== null ? `${formatNumber(soc, 0, lang)} %` : '—',
+                                    C.akku,
+                                    an(akkuW)
+                                        ? `+${watt(akkuW, lang)}`
+                                        : an(-akkuW)
+                                          ? `−${watt(-akkuW, lang)}`
+                                          : 'Ruhe',
+                                ],
+                                ['Haus', watt(f.hausW, lang), C.haus, ''],
+                                [einspeisung ? 'Einspeisung' : 'Netz', watt(netzW, lang), C.netz, ''],
+                            ] as const
+                        ).map(([name, wert, farbe, zusatz]) => (
+                            <div key={farbe}>
+                                <b>{wert}</b>
+                                <span>
+                                    <i style={{ background: farbe }} />
+                                    {name}
+                                </span>
+                                {zusatz ? <em>{zusatz}</em> : null}
+                            </div>
+                        ))}
+                    </div>
+                ) : null}
             </div>
         );
     }
 
-    private renderAkku(f: ReturnType<typeof fluss>, lang: string, now: Date): React.JSX.Element {
+    private renderAkku(f: ReturnType<typeof fluss>, lang: string, now: Date, cw = 340): React.JSX.Element {
         const socRaw = this.val('live.soc');
         const soc = socRaw === null || socRaw === undefined || socRaw === '' ? null : Number(socRaw);
         const fullAt = Number(this.val('live.fullAt')) || null;
@@ -1298,7 +1426,6 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
         const eta = fullAt ? `voll ${uhrzeit(fullAt, now)}` : emptyAt ? `leer ${uhrzeit(emptyAt, now)}` : '';
 
         // today's level curve with the projection (one axis: %)
-        const cw = 340;
         const ch = 74;
         const x = (min: number): number => (min / 1440) * cw;
         const y = (s: number): number => ch - (Math.max(0, Math.min(100, s)) / 100) * ch;
@@ -1441,7 +1568,7 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
         );
     }
 
-    private renderSolar(f: ReturnType<typeof fluss>, lang: string): React.JSX.Element {
+    private renderSolar(f: ReturnType<typeof fluss>, lang: string, schmal = false): React.JSX.Element {
         const mppt = parseMppt(this.val('live.mppt'));
         const max = Math.max(1, ...mppt.map(m => m.w));
         const heute = Number(this.val('today.solarKwh'));
@@ -1459,8 +1586,18 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                 <div className="ze-big">{watt(f.solarW, lang)}</div>
                 <div className="ze-sub">
                     heute <b>{Number.isFinite(heute) ? kwh(heute, lang) : '—'}</b>
-                    {p ? ` von ca. ${kwh(p.heute, lang)}` : ''}
+                    {p && !schmal ? ` von ca. ${kwh(p.heute, lang)}` : ''}
                 </div>
+                {p && schmal ? (
+                    <div className="zes-prog">
+                        <div>
+                            Prognose heute <b>{kwh(p.heute, lang)}</b>
+                        </div>
+                        <div>
+                            Prognose morgen <b>{kwh(p.morgen, lang)}</b>
+                        </div>
+                    </div>
+                ) : null}
                 <div className="ze-rows">
                     {mppt.slice(0, 5).map((m, i) => (
                         <div
@@ -1481,7 +1618,8 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
 
     // ---------------------------------------------------------------- chart
 
-    private renderChart(lang: string, now: Date): React.JSX.Element {
+    /** breite: drawing width on the phone (one column), without it the wide page */
+    private renderChart(lang: string, now: Date, breite?: number): React.JSX.Element {
         const tab = this.state.zeTab;
         const s = this.statistik();
         const preis = Number(this.state.rxData.strompreis) || 0;
@@ -1499,8 +1637,8 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                       { c: C.netz, l: 'Netzbezug', line: false },
                   ];
         return (
-            <div className="ze-card ze-chart">
-                <div style={{ display: 'flex', alignItems: 'center', gap: 16 }}>
+            <div className={`ze-card${breite ? '' : ' ze-chart'}`}>
+                <div style={breite ? undefined : { display: 'flex', alignItems: 'center', gap: 16 }}>
                     <div
                         className="ze-tabs"
                         role="tablist"
@@ -1533,8 +1671,13 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                         ))}
                     </div>
                 </div>
-                <div className="ze-plot">
-                    {tab === 'heute' ? this.renderHeute(lang, now) : this.renderBalken(liste, lang)}
+                <div
+                    className="ze-plot"
+                    style={breite ? { height: 220 } : undefined}
+                >
+                    {tab === 'heute'
+                        ? this.renderHeute(lang, now, breite, breite ? 220 : undefined)
+                        : this.renderBalken(liste, lang, breite, breite ? 220 : undefined)}
                 </div>
                 <aside className="ze-sum">
                     <h2>{tab === 'heute' ? 'Heute' : ZEITRAUM_TEXT[tab]}</h2>
@@ -1578,23 +1721,22 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
         );
     }
 
-    private renderBalken(liste: Balken[], lang: string): React.JSX.Element {
-        const PW = 949;
-        const PH = 376;
-        const left = 56;
+    private renderBalken(liste: Balken[], lang: string, PW = 949, PH = 376): React.JSX.Element {
+        const eng = PW < 600;
+        const left = eng ? 46 : 56;
         const bottom = 26;
         const iw = PW - left;
         const ih = PH - bottom;
         const ax = achse(Math.max(0, ...liste.map(b => b.verbrauch)));
         const y = (val: number): number => ih - (val / ax.max) * ih;
         const slot = iw / Math.max(1, liste.length);
-        const bw = Math.max(6, Math.min(56, slot * 0.62));
+        const bw = Math.max(eng ? 4 : 6, Math.min(56, slot * 0.62));
         const hover = this.state.zeHover;
         const ticks: number[] = [];
         for (let v0 = 0; v0 <= ax.max + 1e-9; v0 += ax.step) {
             ticks.push(v0);
         }
-        const every = liste.length > 20 ? 3 : 1;
+        const every = liste.length > 20 ? (eng ? 5 : 3) : 1;
         const sel = hover !== null ? liste[hover] : undefined;
         const r = 4;
         // bar with a rounded top end only, anchored at the baseline
@@ -1670,7 +1812,13 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                                         />
                                     </>
                                 )}
-                                {i % every === 0 || b.jetzt ? (
+                                {(i % every === 0 &&
+                                    !(
+                                        eng &&
+                                        every > 1 &&
+                                        liste.some((q, j) => q.jetzt && j !== i && Math.abs(j - i) < 3)
+                                    )) ||
+                                b.jetzt ? (
                                     <text
                                         className="ze-ax"
                                         x={cx}
@@ -1725,10 +1873,9 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
         );
     }
 
-    private renderHeute(lang: string, now: Date): React.JSX.Element {
-        const PW = 949;
-        const PH = 376;
-        const left = 52;
+    private renderHeute(lang: string, now: Date, PW = 949, PH = 376): React.JSX.Element {
+        const eng = PW < 600;
+        const left = eng ? 46 : 52;
         const bottom = 26;
         const iw = PW - left;
         const ih = PH - bottom;
@@ -1796,7 +1943,7 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                             </text>
                         </g>
                     ))}
-                    {[0, 3, 6, 9, 12, 15, 18, 21, 24].map(hh => (
+                    {(eng ? [0, 6, 12, 18, 24] : [0, 3, 6, 9, 12, 15, 18, 21, 24]).map(hh => (
                         <text
                             key={hh}
                             className="ze-ax"
