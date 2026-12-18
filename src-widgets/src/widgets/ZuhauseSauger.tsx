@@ -8,6 +8,7 @@
  * Room names and polygons come from the project (field "raeume"), never from this repo.
  */
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
@@ -54,6 +55,8 @@ import {
     type SaugerIds,
     type SaugerRaum,
 } from '../lib/sauger';
+import { SchmalMelder } from '../components/Schmal';
+import { schmalRahmen, type SchmalLage } from '../lib/schmal';
 import { loadPlanLayers, resolveImage, type PlanLayers } from '../lib/svg';
 import { ensureStyles } from '../lib/theme';
 import { PREFIX, SET_INFO, motionClass } from '../lib/vis';
@@ -87,6 +90,8 @@ interface SaugerState extends VisRxWidgetState {
     zsWechsel: boolean;
     zsTick: number;
     zsScale: number;
+    /** iPhone app, folded: visible part; then the page lies over it as one narrow column */
+    zsSchmal: SchmalLage | null;
 }
 
 // ---------------------------------------------------------------- icons (24 grid, stroke 1.7)
@@ -158,6 +163,26 @@ const STUFE_TEXT: Record<string, string> = { low: 'Niedrig', mid: 'Mittel', high
 
 const STYLE_ID = 'zh-sauger-styles';
 const CSS = `
+.zs-schmalbox{position:fixed;z-index:1500;overflow:hidden;border-radius:18px;background:var(--bg,#232325);transform-origin:0 0}
+.zs.zs-schmal{position:absolute;inset:0;width:auto;height:auto;padding:14px 14px 0;display:flex;flex-direction:column;gap:12px;overflow-y:auto;overscroll-behavior:contain;scrollbar-width:none}
+.zs-schmal .zs-kopf{flex-wrap:wrap;gap:8px 12px}
+.zs-schmal .zs-kopf h1{font-size:22px;width:100%}
+.zs-schmal .zs-status{font-size:13px;min-width:0}
+.zs-schmal .zs-status span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.zs-schmal>.zs-karte{flex:none!important}
+.zs-schmal .zs-plan{height:300px;flex:none}
+.zs-schmal .zs-rechts{flex:none}
+.zs-schmal .zs-karte h2{flex-wrap:wrap}
+.zs-schmal .zs-wahl{gap:8px}
+.zs-schmal .zs-opt{height:auto;min-height:74px;padding:6px 2px;font-size:13px}
+.zs-schmal .zs-leiste{position:sticky;bottom:0;flex-wrap:wrap;gap:10px;padding:10px;margin:0 -14px;border-radius:18px 18px 0 0;box-shadow:0 -10px 24px rgba(0,0,0,.45)}
+.zs-schmal .zs-zus{flex:1 1 100%;white-space:normal;font-size:13px;padding:0 4px}
+.zs-schmal .zs-go{flex:1 1 100%;min-width:0;height:58px}
+.zs-schmal .zs-stopp{flex:1 1 0;min-width:0;height:58px;padding-right:14px}
+.zs-schmal .zs-neben{flex:none;min-width:0;height:58px;padding:0 14px}
+.zs-schmal .zs-btxt small{max-width:none}
+.zs-schmal .zs-fort{flex:1 1 100%}
+.zs-schmal .zs-fort i{flex:1;width:auto}
 .zs{width:${W}px;height:${H}px;padding:24px;box-sizing:border-box;display:grid;grid-template-columns:600px 1fr;grid-template-rows:64px 1fr 84px;gap:16px;font-family:'Zuhause Barlow',Barlow,system-ui,sans-serif;color:var(--text,#ece9e1);transform-origin:top left;user-select:none;-webkit-tap-highlight-color:transparent}
 .zs *{box-sizing:border-box}
 .zs button{font-family:inherit;touch-action:manipulation}
@@ -318,6 +343,7 @@ export default class ZuhauseSauger extends (window.visRxWidget as typeof VisRxWi
             zsWechsel: false,
             zsTick: 0,
             zsScale: 1,
+            zsSchmal: null,
         };
     }
 
@@ -898,234 +924,264 @@ export default class ZuhauseSauger extends (window.visRxWidget as typeof VisRxWi
             'Kein Raum gewählt – Räume im Plan antippen, die Zahl zeigt die Reihenfolge'
         );
 
+        const inhalt = (
+            <>
+                <header className="zs-kopf">
+                    <h1>{d.titel || 'Saugroboter'}</h1>
+                    <div className={`zs-status${running && !paused ? ' an' : ''}`}>
+                        <Ic
+                            d={running ? ICON.robo : ICON.basis}
+                            size={26}
+                        />
+                        <span>{statusText}</span>
+                    </div>
+                    {Number.isFinite(akku) ? (
+                        <div className="zs-akku">
+                            <Ic
+                                d={ICON.akku}
+                                size={24}
+                            />
+                            <b>{akku}</b> %
+                        </div>
+                    ) : null}
+                </header>
+
+                <section
+                    className="zs-karte"
+                    style={{ flex: 1 }}
+                >
+                    <h2>
+                        Räume
+                        <span className="zs-wert">
+                            {running
+                                ? `${order.length} im Auftrag`
+                                : wahl.length
+                                  ? `${wahl.length} gewählt`
+                                  : 'im Plan antippen · Zahl = Reihenfolge'}
+                        </span>
+                    </h2>
+                    <div className="zs-plan">{this.renderPlan(raeume, running ? order : wahl, jetzt, running)}</div>
+                    {fehler.length ? <div className="zs-hinweis">{fehler.join(' · ')}</div> : null}
+                    <div className="zs-trenn" />
+                    <div className={`zs-zeile${running ? ' zs-gesperrt' : ''}`}>
+                        <span className="lbl">Durchgänge</span>
+                        <div className="zs-seg">
+                            {[1, 2, 3].map(n => (
+                                <button
+                                    key={n}
+                                    type="button"
+                                    className={this.state.zsDurch === n ? 'an' : ''}
+                                    onClick={() => this.setState({ zsDurch: n })}
+                                >
+                                    {n}
+                                </button>
+                            ))}
+                        </div>
+                    </div>
+                </section>
+
+                <section className={`zs-rechts${running ? ' zs-gesperrt' : ''}`}>
+                    <div className="zs-karte">
+                        <h2>Reinigungsmodus</h2>
+                        <div className="zs-wahl">
+                            {MODI.map(m =>
+                                opt(
+                                    e.modus === m,
+                                    () => this.aendern(ids, () => ({ modus: m })),
+                                    ICON[m],
+                                    MODUS_TEXT[m],
+                                    m,
+                                ),
+                            )}
+                        </div>
+                    </div>
+                    <div className={`zs-karte${saugt(e.modus) ? '' : ' aus'}`}>
+                        <h2>
+                            Absaugleistung
+                            <button
+                                type="button"
+                                className={`zs-schalter${e.max ? ' an' : ''}`}
+                                aria-pressed={e.max}
+                                onClick={() => this.aendern(ids, x => ({ max: !x.max }))}
+                            >
+                                <Ic
+                                    d={ICON.bolt}
+                                    size={20}
+                                />
+                                Max-Saugleistung
+                                <span className="zs-bahn" />
+                            </button>
+                        </h2>
+                        <div className="zs-wahl">
+                            {SAUGSTUFEN.map(n =>
+                                opt(
+                                    e.saug === n,
+                                    () => this.aendern(ids, () => ({ saug: n })),
+                                    saugIcon(n + 1),
+                                    SAUG_TEXT[n],
+                                    `s${n}`,
+                                    [2.4, 1.4, 0.8, 0.45][n],
+                                ),
+                            )}
+                        </div>
+                    </div>
+                    <div className={`zs-karte${wischt(e.modus) ? '' : ' aus'}`}>
+                        <h2>
+                            Wasserintensität
+                            <span className="zs-wert">
+                                {e.wasser} · {STUFE_TEXT[wasserStufe(e.wasser)]}
+                            </span>
+                        </h2>
+                        {this.renderWasser(ids, e)}
+                        <div className="zs-trenn" />
+                        <div className="zs-zeile">
+                            <span className="lbl">Mopps waschen alle</span>
+                            <div className="zs-stepper">
+                                <button
+                                    type="button"
+                                    disabled={e.m2 <= M2_MIN}
+                                    onClick={() => this.aendern(ids, x => ({ m2: Math.max(M2_MIN, x.m2 - 1) }), 900)}
+                                >
+                                    –
+                                </button>
+                                <output>{e.m2} m²</output>
+                                <button
+                                    type="button"
+                                    disabled={e.m2 >= M2_MAX}
+                                    onClick={() => this.aendern(ids, x => ({ m2: Math.min(M2_MAX, x.m2 + 1) }), 900)}
+                                >
+                                    +
+                                </button>
+                            </div>
+                        </div>
+                    </div>
+                    <div className="zs-karte">
+                        <h2>Route</h2>
+                        <div className="zs-wahl">
+                            {ROUTEN.map(r =>
+                                opt(
+                                    e.route === r,
+                                    () => this.aendern(ids, () => ({ route: r })),
+                                    routeIcon(r),
+                                    ROUTE_TEXT[r],
+                                    `r${r}`,
+                                ),
+                            )}
+                        </div>
+                    </div>
+                </section>
+
+                <footer className="zs-leiste">
+                    <div className="zs-zus">{zus}</div>
+                    {running ? (
+                        <>
+                            {order.length ? (
+                                <div className="zs-fort">
+                                    {order.map((id, i) => (
+                                        <i
+                                            key={id}
+                                            className={i < fort ? 'fertig' : i === fort ? 'jetzt' : ''}
+                                        />
+                                    ))}
+                                </div>
+                            ) : null}
+                            <button
+                                type="button"
+                                className={`zs-neben${paused ? ' weiter' : ''}`}
+                                disabled={!!this.state.zsVorbereitung}
+                                onClick={() => this.set(paused ? ids.weiter : ids.pause, true)}
+                            >
+                                <Ic
+                                    d={paused ? ICON.play : ICON.pause}
+                                    size={22}
+                                />
+                                {paused ? 'Fortsetzen' : 'Pause'}
+                            </button>
+                            <button
+                                type="button"
+                                className="zs-stopp"
+                                onClick={() => this.stoppen(ids)}
+                            >
+                                <span className="zs-kreis">
+                                    <Ic
+                                        d={ICON.quadrat}
+                                        size={18}
+                                    />
+                                </span>
+                                <span className="zs-btxt">
+                                    <b>Stopp</b>
+                                    <small>und zurück zur Basis</small>
+                                </span>
+                            </button>
+                        </>
+                    ) : (
+                        <button
+                            type="button"
+                            className="zs-go"
+                            disabled={!wahl.length || this.props.editMode}
+                            onClick={() => void this.starten(ids)}
+                        >
+                            <span className="zs-kreis">
+                                <Ic
+                                    d={ICON.play}
+                                    size={22}
+                                />
+                            </span>
+                            <span className="zs-btxt">
+                                <b>Reinigung starten</b>
+                                <small>
+                                    {wahl.length
+                                        ? `${wahl.length} ${wahl.length === 1 ? 'Raum' : 'Räume'} · ${wahl.map(name).join(' → ')}`
+                                        : 'erst Räume im Plan antippen'}
+                                </small>
+                            </span>
+                        </button>
+                    )}
+                </footer>
+            </>
+        );
+        const schmal = this.props.editMode ? null : this.state.zsSchmal;
+        const sr = schmal ? schmalRahmen(schmal, [window.innerWidth, window.innerHeight]) : null;
+
         return (
             <div
                 ref={this.box}
                 className={levelClass}
                 style={{ width: '100%', height: '100%', overflow: 'hidden', position: 'relative' }}
             >
-                <div
-                    className="zs"
-                    style={{ transform: `scale(${this.state.zsScale})` }}
-                >
-                    <header className="zs-kopf">
-                        <h1>{d.titel || 'Saugroboter'}</h1>
-                        <div className={`zs-status${running && !paused ? ' an' : ''}`}>
-                            <Ic
-                                d={running ? ICON.robo : ICON.basis}
-                                size={26}
-                            />
-                            <span>{statusText}</span>
-                        </div>
-                        {Number.isFinite(akku) ? (
-                            <div className="zs-akku">
-                                <Ic
-                                    d={ICON.akku}
-                                    size={24}
-                                />
-                                <b>{akku}</b> %
-                            </div>
-                        ) : null}
-                    </header>
-
-                    <section
-                        className="zs-karte"
-                        style={{ flex: 1 }}
+                {sr ? null : (
+                    <div
+                        className="zs"
+                        style={{ transform: `scale(${this.state.zsScale})` }}
                     >
-                        <h2>
-                            Räume
-                            <span className="zs-wert">
-                                {running
-                                    ? `${order.length} im Auftrag`
-                                    : wahl.length
-                                      ? `${wahl.length} gewählt`
-                                      : 'im Plan antippen · Zahl = Reihenfolge'}
-                            </span>
-                        </h2>
-                        <div className="zs-plan">{this.renderPlan(raeume, running ? order : wahl, jetzt, running)}</div>
-                        {fehler.length ? <div className="zs-hinweis">{fehler.join(' · ')}</div> : null}
-                        <div className="zs-trenn" />
-                        <div className={`zs-zeile${running ? ' zs-gesperrt' : ''}`}>
-                            <span className="lbl">Durchgänge</span>
-                            <div className="zs-seg">
-                                {[1, 2, 3].map(n => (
-                                    <button
-                                        key={n}
-                                        type="button"
-                                        className={this.state.zsDurch === n ? 'an' : ''}
-                                        onClick={() => this.setState({ zsDurch: n })}
-                                    >
-                                        {n}
-                                    </button>
-                                ))}
-                            </div>
-                        </div>
-                    </section>
-
-                    <section className={`zs-rechts${running ? ' zs-gesperrt' : ''}`}>
-                        <div className="zs-karte">
-                            <h2>Reinigungsmodus</h2>
-                            <div className="zs-wahl">
-                                {MODI.map(m =>
-                                    opt(
-                                        e.modus === m,
-                                        () => this.aendern(ids, () => ({ modus: m })),
-                                        ICON[m],
-                                        MODUS_TEXT[m],
-                                        m,
-                                    ),
-                                )}
-                            </div>
-                        </div>
-                        <div className={`zs-karte${saugt(e.modus) ? '' : ' aus'}`}>
-                            <h2>
-                                Absaugleistung
-                                <button
-                                    type="button"
-                                    className={`zs-schalter${e.max ? ' an' : ''}`}
-                                    aria-pressed={e.max}
-                                    onClick={() => this.aendern(ids, x => ({ max: !x.max }))}
-                                >
-                                    <Ic
-                                        d={ICON.bolt}
-                                        size={20}
-                                    />
-                                    Max-Saugleistung
-                                    <span className="zs-bahn" />
-                                </button>
-                            </h2>
-                            <div className="zs-wahl">
-                                {SAUGSTUFEN.map(n =>
-                                    opt(
-                                        e.saug === n,
-                                        () => this.aendern(ids, () => ({ saug: n })),
-                                        saugIcon(n + 1),
-                                        SAUG_TEXT[n],
-                                        `s${n}`,
-                                        [2.4, 1.4, 0.8, 0.45][n],
-                                    ),
-                                )}
-                            </div>
-                        </div>
-                        <div className={`zs-karte${wischt(e.modus) ? '' : ' aus'}`}>
-                            <h2>
-                                Wasserintensität
-                                <span className="zs-wert">
-                                    {e.wasser} · {STUFE_TEXT[wasserStufe(e.wasser)]}
-                                </span>
-                            </h2>
-                            {this.renderWasser(ids, e)}
-                            <div className="zs-trenn" />
-                            <div className="zs-zeile">
-                                <span className="lbl">Mopps waschen alle</span>
-                                <div className="zs-stepper">
-                                    <button
-                                        type="button"
-                                        disabled={e.m2 <= M2_MIN}
-                                        onClick={() =>
-                                            this.aendern(ids, x => ({ m2: Math.max(M2_MIN, x.m2 - 1) }), 900)
-                                        }
-                                    >
-                                        –
-                                    </button>
-                                    <output>{e.m2} m²</output>
-                                    <button
-                                        type="button"
-                                        disabled={e.m2 >= M2_MAX}
-                                        onClick={() =>
-                                            this.aendern(ids, x => ({ m2: Math.min(M2_MAX, x.m2 + 1) }), 900)
-                                        }
-                                    >
-                                        +
-                                    </button>
-                                </div>
-                            </div>
-                        </div>
-                        <div className="zs-karte">
-                            <h2>Route</h2>
-                            <div className="zs-wahl">
-                                {ROUTEN.map(r =>
-                                    opt(
-                                        e.route === r,
-                                        () => this.aendern(ids, () => ({ route: r })),
-                                        routeIcon(r),
-                                        ROUTE_TEXT[r],
-                                        `r${r}`,
-                                    ),
-                                )}
-                            </div>
-                        </div>
-                    </section>
-
-                    <footer className="zs-leiste">
-                        <div className="zs-zus">{zus}</div>
-                        {running ? (
-                            <>
-                                {order.length ? (
-                                    <div className="zs-fort">
-                                        {order.map((id, i) => (
-                                            <i
-                                                key={id}
-                                                className={i < fort ? 'fertig' : i === fort ? 'jetzt' : ''}
-                                            />
-                                        ))}
-                                    </div>
-                                ) : null}
-                                <button
-                                    type="button"
-                                    className={`zs-neben${paused ? ' weiter' : ''}`}
-                                    disabled={!!this.state.zsVorbereitung}
-                                    onClick={() => this.set(paused ? ids.weiter : ids.pause, true)}
-                                >
-                                    <Ic
-                                        d={paused ? ICON.play : ICON.pause}
-                                        size={22}
-                                    />
-                                    {paused ? 'Fortsetzen' : 'Pause'}
-                                </button>
-                                <button
-                                    type="button"
-                                    className="zs-stopp"
-                                    onClick={() => this.stoppen(ids)}
-                                >
-                                    <span className="zs-kreis">
-                                        <Ic
-                                            d={ICON.quadrat}
-                                            size={18}
-                                        />
-                                    </span>
-                                    <span className="zs-btxt">
-                                        <b>Stopp</b>
-                                        <small>und zurück zur Basis</small>
-                                    </span>
-                                </button>
-                            </>
-                        ) : (
-                            <button
-                                type="button"
-                                className="zs-go"
-                                disabled={!wahl.length || this.props.editMode}
-                                onClick={() => void this.starten(ids)}
-                            >
-                                <span className="zs-kreis">
-                                    <Ic
-                                        d={ICON.play}
-                                        size={22}
-                                    />
-                                </span>
-                                <span className="zs-btxt">
-                                    <b>Reinigung starten</b>
-                                    <small>
-                                        {wahl.length
-                                            ? `${wahl.length} ${wahl.length === 1 ? 'Raum' : 'Räume'} · ${wahl.map(name).join(' → ')}`
-                                            : 'erst Räume im Plan antippen'}
-                                    </small>
-                                </span>
-                            </button>
-                        )}
-                    </footer>
-                </div>
+                        {inhalt}
+                    </div>
+                )}
+                <SchmalMelder onChange={this.onSchmal} />
+                {sr
+                    ? createPortal(
+                          <div
+                              className={`zs-schmalbox ${levelClass}`}
+                              style={{
+                                  left: sr.left,
+                                  top: sr.top,
+                                  width: sr.width,
+                                  height: sr.maxHeight,
+                                  transform: `scale(${sr.zoom})`,
+                              }}
+                          >
+                              <div className="zs zs-schmal">{inhalt}</div>
+                          </div>,
+                          document.body,
+                      )
+                    : null}
             </div>
         );
     }
+
+    private onSchmal = (lage: SchmalLage | null): void => {
+        if (lage !== this.state.zsSchmal) {
+            this.setState({ zsSchmal: lage });
+        }
+    };
 }

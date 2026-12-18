@@ -7,6 +7,7 @@
  * Room names, polygons and data points come from the project (field "raeume"), never from this repo.
  */
 import React from 'react';
+import { createPortal } from 'react-dom';
 
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
@@ -41,7 +42,9 @@ import {
     type RaumArt,
     type RaumWert,
 } from '../lib/heizung';
+import { SchmalMelder } from '../components/Schmal';
 import { isOn } from '../lib/model';
+import { schmalRahmen, type SchmalLage } from '../lib/schmal';
 import { loadPlan, loadPlanLayers, resolveImage, type PlanLayers, type PlanSvg } from '../lib/svg';
 import { ensureStyles } from '../lib/theme';
 import { PREFIX, SET_INFO, motionAllowed, motionClass } from '../lib/vis';
@@ -87,6 +90,8 @@ interface HeizungState extends VisRxWidgetState {
     /** vacation settings of the adapter instance */
     hzUrlaubSoll: number;
     hzVorheizen: number;
+    /** iPhone app, folded: visible part of the page; then a narrow room list lies over the page */
+    hzSchmal: SchmalLage | null;
 }
 
 // ---------------------------------------------------------------- icons
@@ -121,6 +126,29 @@ function Ic({ d, size = 18, className }: { d: string; size?: number; className?:
 const NUM = "'Zuhause Barlow Condensed','Barlow Semi Condensed','Barlow Condensed',system-ui,sans-serif";
 const STYLE_ID = 'zh-heizung-styles';
 const CSS = `
+.hz.hz-schmal{position:fixed;z-index:1500;overflow:hidden;background:var(--bg,#232325);border-radius:18px;transform-origin:0 0}
+.hzs-roll{position:absolute;inset:0;overflow-y:auto;overscroll-behavior:contain;padding:14px 14px 18px;scrollbar-width:none}
+.hzs-kopf{display:flex;flex-direction:column;gap:10px;margin-bottom:12px}
+.hzs-kopf h1{margin:0;font-size:22px;font-weight:700}
+.hzs-kopf .hz-chips{margin:0;flex-wrap:wrap}
+.hzs-kz{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:8px;margin-bottom:12px}
+.hzs-kz>div{background:var(--card,#2b2b2f);border:1px solid var(--border,#36363b);border-radius:12px;padding:8px 10px;display:flex;flex-direction:column;min-width:0}
+.hzs-kz span{font-size:10.5px;letter-spacing:.08em;text-transform:uppercase;color:var(--text-2,#a3a19a)}
+.hzs-kz b{font-family:${NUM};font-size:22px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hzs-kz small{font-family:'Zuhause Barlow',Barlow,system-ui,sans-serif;font-size:11px;font-weight:500;color:var(--text-2,#a3a19a)}
+.hzs-liste{display:flex;flex-direction:column;gap:8px}
+.hzs-raum{display:grid;grid-template-columns:minmax(0,1fr) auto;align-items:center;gap:10px;min-height:62px;padding:8px 14px;border-radius:14px;border:1px solid var(--border,#36363b);background:var(--card,#2b2b2f);color:var(--text,#ece9e1);text-align:left}
+.hzs-raum:active{transform:scale(.985)}
+.hzs-raum.heiss{border-color:#ff8a3d88;background:linear-gradient(90deg,#3a2614,#2b2b2f 70%)}
+.hzs-name{display:flex;flex-direction:column;min-width:0}
+.hzs-name b{font-size:16px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.hzs-name small{font-size:12px;color:var(--text-2,#a3a19a);display:flex;align-items:center;gap:5px}
+.hzs-wert{display:flex;align-items:baseline;gap:8px;font-family:${NUM}}
+.hzs-wert b{font-size:30px;font-weight:600;line-height:1}
+.hzs-wert small{font-size:13px;color:var(--text-2,#a3a19a)}
+.hz-schmal .hz-schleier{position:absolute}
+.hz-schmal .hz-popup{width:calc(100% - 16px);max-width:400px}
+.hzs-hinweis{margin-top:12px;font-size:11.5px;color:var(--text-2,#a3a19a);text-align:center}
 .hz{position:relative;width:${W}px;font-family:'Zuhause Barlow',Barlow,system-ui,sans-serif;color:var(--text,#ece9e1);transform-origin:top left;user-select:none;-webkit-tap-highlight-color:transparent;overflow:hidden}
 .hz *{box-sizing:border-box}
 .hz button{font-family:inherit;touch-action:manipulation;cursor:pointer}
@@ -296,6 +324,7 @@ export default class ZuhauseHeizung extends (window.visRxWidget as typeof VisRxW
             hzDa: false,
             hzUrlaubSoll: 17,
             hzVorheizen: 24,
+            hzSchmal: null,
         };
     }
 
@@ -1396,7 +1425,11 @@ export default class ZuhauseHeizung extends (window.visRxWidget as typeof VisRxW
             >
                 <div
                     className="hz"
-                    style={{ transform: `scale(${this.state.hzScale})`, height: this.state.hzHoehe }}
+                    style={{
+                        transform: `scale(${this.state.hzScale})`,
+                        height: this.state.hzHoehe,
+                        visibility: this.state.hzSchmal && !this.props.editMode ? 'hidden' : undefined,
+                    }}
                 >
                     <header className="hz-kopf">
                         <h1>{d.titel || 'Heizung'}</h1>
@@ -1494,7 +1527,7 @@ export default class ZuhauseHeizung extends (window.visRxWidget as typeof VisRxW
                         <div className="hz-hinweis">Raum antippen öffnet das Einstellrad</div>
                         {hinweis ? <div className="hz-fehler">{hinweis}</div> : null}
                     </div>
-                    {offen && !this.props.editMode ? (
+                    {offen && !this.props.editMode && !this.state.hzSchmal ? (
                         <div
                             className="hz-schleier"
                             onPointerDown={e => {
@@ -1511,6 +1544,181 @@ export default class ZuhauseHeizung extends (window.visRxWidget as typeof VisRxW
                         </div>
                     ) : null}
                 </div>
+                <SchmalMelder onChange={this.onSchmal} />
+                {this.state.hzSchmal && !this.props.editMode
+                    ? createPortal(
+                          this.renderSchmal(this.state.hzSchmal, {
+                              sichten,
+                              k,
+                              titel: d.titel || 'Heizung',
+                              aussen: d.aussen ? aussen : undefined,
+                              urlaubAktiv,
+                              rueckkehr,
+                              abgesenkt,
+                              offenSicht,
+                          }),
+                          document.body,
+                      )
+                    : null}
+            </div>
+        );
+    }
+
+    private onSchmal = (lage: SchmalLage | null): void => {
+        if (lage !== this.state.hzSchmal) {
+            this.setState({ hzSchmal: lage });
+        }
+    };
+
+    /**
+     * iPhone app, folded (Sven 17.12.2026): the page is too wide for the phone, so a narrow layer lies over it:
+     * head with the chips, key figures, the rooms as a list; a tap opens the same wheel as on the tablet.
+     */
+    private renderSchmal(
+        lage: SchmalLage,
+        p: {
+            sichten: RaumSicht[];
+            k: ReturnType<typeof kennzahlen>;
+            titel: string;
+            aussen: number | null | undefined;
+            urlaubAktiv: boolean;
+            rueckkehr: number | null;
+            abgesenkt: number;
+            offenSicht: RaumSicht | undefined;
+        },
+    ): React.JSX.Element {
+        const r = schmalRahmen(lage, [window.innerWidth, window.innerHeight]);
+        const offen = this.state.hzPopup;
+        const k = p.k;
+        return (
+            <div
+                className="hz hz-schmal"
+                style={{ left: r.left, top: r.top, width: r.width, height: r.maxHeight, transform: `scale(${r.zoom})` }}
+            >
+                <div className="hzs-roll">
+                    <div className="hzs-kopf">
+                        <h1>{p.titel}</h1>
+                        <div className="hz-chips">
+                            <div className={`hz-chip${k.heizen ? ' heiss' : ''}`}>
+                                <Ic
+                                    d={FLAMME}
+                                    size={16}
+                                />
+                                {k.heizen
+                                    ? `${k.heizen} ${k.heizen === 1 ? 'Kreis heizt' : 'Kreise heizen'}`
+                                    : 'kein Kreis heizt'}
+                            </div>
+                            {p.aussen !== undefined ? (
+                                <div className="hz-chip">
+                                    <Ic
+                                        d={SONNE}
+                                        size={16}
+                                    />
+                                    außen <b>{grad(p.aussen, 'de')}°</b>
+                                </div>
+                            ) : null}
+                            <button
+                                type="button"
+                                className={`hz-chip${p.urlaubAktiv ? ' urlaub' : ''}`}
+                                onClick={() => this.oeffne('urlaub')}
+                            >
+                                <Ic
+                                    d={KOFFER}
+                                    size={16}
+                                />
+                                {p.urlaubAktiv
+                                    ? p.rueckkehr
+                                        ? `Urlaub bis ${kurzeZeit(p.rueckkehr, 'de')}`
+                                        : 'Urlaub läuft'
+                                    : 'Urlaub'}
+                            </button>
+                        </div>
+                    </div>
+                    <div className="hzs-kz">
+                        <div>
+                            <span>Innen Ø</span>
+                            <b>
+                                {grad(k.mittel, 'de')}
+                                <small>°</small>
+                            </b>
+                        </div>
+                        <div>
+                            <span>Wärmster</span>
+                            <b>
+                                {grad(k.waermster?.ist ?? null, 'de')}
+                                <small>° {k.waermster?.name ?? ''}</small>
+                            </b>
+                        </div>
+                        <div>
+                            <span>Kühlster</span>
+                            <b>
+                                {grad(k.kuehlster?.ist ?? null, 'de')}
+                                <small>° {k.kuehlster?.name ?? ''}</small>
+                            </b>
+                        </div>
+                    </div>
+                    <div className="hzs-liste">
+                        {p.sichten.map(s => {
+                            const unter =
+                                s.art === 'jung'
+                                    ? s.imUrlaub
+                                        ? 'Urlaub'
+                                        : s.boostAn
+                                          ? 'Boost'
+                                          : s.heizt
+                                            ? 'heizt'
+                                            : 'ruht'
+                                    : s.art === 'alt'
+                                      ? 'Thermostat noch nicht angebunden'
+                                      : 'nur Anzeige';
+                            return (
+                                <button
+                                    key={s.r.id}
+                                    type="button"
+                                    className={`hzs-raum${s.heizt ? ' heiss' : ''}`}
+                                    aria-label={`${s.r.name} ${grad(s.ist, 'de')} Grad`}
+                                    onClick={() => this.oeffne(s.r.id)}
+                                >
+                                    <span className="hzs-name">
+                                        <b>{s.r.name}</b>
+                                        <small>
+                                            {s.heizt ? (
+                                                <Ic
+                                                    d={FLAMME}
+                                                    size={13}
+                                                />
+                                            ) : null}
+                                            {unter}
+                                        </small>
+                                    </span>
+                                    <span className="hzs-wert">
+                                        <b style={{ color: s.ist === null ? '#6a6862' : rgba(farbe(s.ist), 1) }}>
+                                            {grad(s.ist, 'de')}°
+                                        </b>
+                                        {s.soll !== null ? <small>Soll {grad(s.soll, 'de')}°</small> : null}
+                                    </span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                    <div className="hzs-hinweis">Raum antippen öffnet das Einstellrad</div>
+                </div>
+                {offen ? (
+                    <div
+                        className="hz-schleier"
+                        onPointerDown={e => {
+                            if (e.target === e.currentTarget) {
+                                this.schliesse();
+                            }
+                        }}
+                    >
+                        {offen === 'urlaub'
+                            ? this.renderUrlaubPopup(p.urlaubAktiv, p.rueckkehr, p.abgesenkt)
+                            : p.offenSicht
+                              ? this.renderRaumPopup(p.offenSicht, p.urlaubAktiv)
+                              : null}
+                    </div>
+                ) : null}
             </div>
         );
     }

@@ -25,6 +25,7 @@ import {
 } from '../lib/backofen';
 import { v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
+import { useSchmal } from './Schmal';
 
 export interface BackofenSel {
     art: 'ofen' | 'mikro';
@@ -278,6 +279,8 @@ export function BackofenPopup(p: BackofenPopupProps): React.JSX.Element {
 
     const ofen = sel.art === 'ofen';
     const mode = modeOf(sel.key);
+    // iPhone app, folded (lib/schmal.ts): ring above the values, steppers and buttons in fewer columns
+    const schmal = !!useSchmal();
     const w = wish(sel);
     const summary = ofen
         ? `${mode?.[2] ?? sel.key} · ${w.soll} °C · ${w.dauer ? `${fmtDauer(w.dauer)}, fertig ${fmtClock(p.now + w.dauer * 1000)}` : 'ohne Ende'}${w.fast ? ' · schnell' : ''}`
@@ -347,8 +350,9 @@ export function BackofenPopup(p: BackofenPopupProps): React.JSX.Element {
                 <div
                     style={{
                         display: 'grid',
-                        gridTemplateColumns: '180px 1fr',
-                        gap: 18,
+                        gridTemplateColumns: schmal ? '1fr' : '180px 1fr',
+                        justifyItems: schmal ? 'center' : undefined,
+                        gap: schmal ? 10 : 18,
                         alignItems: 'center',
                         background: '#26262a',
                         border: `1px solid ${v('border')}`,
@@ -408,7 +412,7 @@ export function BackofenPopup(p: BackofenPopupProps): React.JSX.Element {
                         ))}
                     </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 170px', gap: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: schmal ? '1fr 130px' : '1fr 170px', gap: 8 }}>
                     <button
                         type="button"
                         className="zh-btn"
@@ -539,7 +543,7 @@ export function BackofenPopup(p: BackofenPopupProps): React.JSX.Element {
                         );
                     })}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 130px', gap: 8 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: schmal ? '1fr 1fr' : '1fr 1fr 130px', gap: 8 }}>
                     {ofen ? (
                         <Stepper
                             caption="TEMPERATUR"
@@ -594,7 +598,7 @@ export function BackofenPopup(p: BackofenPopupProps): React.JSX.Element {
                             }
                         />
                     )}
-                    <div style={{ ...box, opacity: ofen ? 1 : 0.45 }}>
+                    <div style={{ ...box, opacity: ofen ? 1 : 0.45, gridColumn: schmal ? '1 / -1' : undefined }}>
                         <span style={cap}>SCHNELL&shy;AUFHEIZEN</span>
                         <button
                             type="button"
@@ -647,7 +651,13 @@ export function BackofenPopup(p: BackofenPopupProps): React.JSX.Element {
                         </button>
                     </div>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: p.poweredOn ? '1fr 150px' : '1fr', gap: 8 }}>
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: p.poweredOn && !schmal ? '1fr 150px' : '1fr',
+                        gap: 8,
+                    }}
+                >
                     <button
                         type="button"
                         className="zh-btn"

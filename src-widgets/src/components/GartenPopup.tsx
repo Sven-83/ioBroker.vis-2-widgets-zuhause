@@ -39,6 +39,7 @@ import {
 } from '../lib/weihnacht';
 import { Frame, useAutoClose } from './ControlPopups';
 import { LampeIcon } from './GartenIcons';
+import { useSchmal } from './Schmal';
 import { ScrollPfeile } from './ScrollPfeile';
 import { SunsetIcon } from './WeihnachtIcons';
 import { btn, Hold, Segment, TimeWheel, WEIHNACHT_CLOSE_MS } from './WeihnachtPopup';
@@ -226,6 +227,10 @@ function LampBar({
 
 export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
     const restart = useAutoClose(p.onClose, 'gartenlicht');
+    // iPhone app, folded (lib/schmal.ts): no scroll arrows (the popup scrolls itself), editors take the
+    // whole area below the lamps, Fertig/Abbrechen below the time fields (Sven 17.12.2026)
+    const schmal = !!useSchmal();
+    const coverStyle: React.CSSProperties = schmal ? { ...cover, position: 'relative', inset: undefined } : cover;
     const touch = (): void => restart(WEIHNACHT_CLOSE_MS);
     React.useEffect(() => restart(WEIHNACHT_CLOSE_MS), [restart]);
     const today = weekdayIndex(p.now);
@@ -477,10 +482,12 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                     ＋ Laufzeit hinzufügen
                 </button>
             </div>
-            <ScrollPfeile
-                target={listRef}
-                onUse={touch}
-            />
+            {schmal ? null : (
+                <ScrollPfeile
+                    target={listRef}
+                    onUse={touch}
+                />
+            )}
         </div>
     );
 
@@ -490,7 +497,7 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
         const name = old?.name ?? neuerName(p.gruppen);
         const valid = g.lamps.size >= 2 && !p.saving;
         return (
-            <div style={{ ...cover, gap: 14, paddingTop: 8 }}>
+            <div style={{ ...coverStyle, gap: 14, paddingTop: 8 }}>
                 <b style={{ fontSize: 15, fontWeight: 600 }}>{old ? `${name} ändern` : `${name} anlegen`}</b>
                 <div style={{ display: 'flex', gap: 8 }}>
                     <LampChips
@@ -584,7 +591,7 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
         ];
         const round = btn(false, { width: 50, height: 50, fontSize: 22 });
         return (
-            <div style={cover}>
+            <div style={coverStyle}>
                 <div style={row}>
                     <span style={{ ...caption, width: 52 }}>LAMPEN</span>
                     <LampChips
@@ -636,7 +643,7 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                         </button>
                     ))}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 96px', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: schmal ? '1fr 1fr' : '1fr 1fr 96px', gap: 10 }}>
                     {box(
                         'VON',
                         <Segment
@@ -713,7 +720,14 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                             />
                         ),
                     )}
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexDirection: schmal ? 'row-reverse' : 'column',
+                            gap: 8,
+                            gridColumn: schmal ? '1 / -1' : undefined,
+                        }}
+                    >
                         <button
                             type="button"
                             className="zh-btn"
@@ -722,7 +736,11 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                                 p.onSave(saveGarten(p.plan, day, ed.idx, ed.orig, d, chosen, ed.days, p.sunsets));
                                 setEdit(null);
                             }}
-                            style={btn(true, { height: 68, opacity: ok ? 1 : 0.35 })}
+                            style={btn(true, {
+                                height: schmal ? 54 : 68,
+                                flex: schmal ? 1 : undefined,
+                                opacity: ok ? 1 : 0.35,
+                            })}
                         >
                             Fertig
                         </button>
@@ -730,7 +748,7 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                             type="button"
                             className="zh-btn"
                             onClick={() => setEdit(null)}
-                            style={btn(false, { height: 68 })}
+                            style={btn(false, { height: schmal ? 54 : 68, flex: schmal ? 1 : undefined })}
                         >
                             Abbrechen
                         </button>
@@ -766,8 +784,14 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                 {lamps}
                 {groupRow}
                 <div style={{ height: 1, background: v('border'), margin: '8px 0 7px' }} />
-                <div style={{ position: 'relative', height: 262 }}>
-                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, 1fr)', gap: 6 }}>
+                <div style={{ position: 'relative', height: schmal && (group || edit) ? undefined : 262 }}>
+                    <div
+                        style={{
+                            display: schmal && (group || edit) ? 'none' : 'grid',
+                            gridTemplateColumns: 'repeat(7, 1fr)',
+                            gap: 6,
+                        }}
+                    >
                         {DAYS.map((name, i) => (
                             <button
                                 key={name}
@@ -812,14 +836,18 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                             </button>
                         ))}
                     </div>
-                    <LampBar
-                        lampen={p.lampen}
-                        plan={p.plan}
-                        day={day}
-                        sunset={sun}
-                        nowMin={day === today ? minuteOfDay(p.now) : null}
-                    />
-                    {runList}
+                    {schmal && (group || edit) ? null : (
+                        <>
+                            <LampBar
+                                lampen={p.lampen}
+                                plan={p.plan}
+                                day={day}
+                                sunset={sun}
+                                nowMin={day === today ? minuteOfDay(p.now) : null}
+                            />
+                            {runList}
+                        </>
+                    )}
                     {group ? groupEditor(group) : edit ? runEditor(edit) : null}
                 </div>
             </div>

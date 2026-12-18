@@ -39,6 +39,7 @@ import {
 } from '../lib/waschmaschine';
 import { v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
+import { useSchmal } from './Schmal';
 
 export interface WaschDevice {
     /** program selected at the device (key after LaundryCare.Washer.Program.) */
@@ -426,6 +427,8 @@ function TimeWindow(p: {
 export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
     const restart = useAutoClose(p.onClose);
     const touch = React.useCallback(() => restart(POPUP_IDLE_MS), [restart]);
+    // iPhone app, folded (lib/schmal.ts): fewer columns, ring above the values (Sven 17.12.2026)
+    const schmal = !!useSchmal();
     React.useEffect(() => touch(), [touch]);
     const [sel, setSel] = React.useState<Sel>(p.initial);
     const [zw, setZw] = React.useState<{ mode: 'end' | 'start'; target: number | null } | null>(null);
@@ -530,7 +533,13 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
 
         body = (
             <div style={{ position: 'relative', display: 'flex', flexDirection: 'column', gap: 6 }}>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(7, minmax(0, 1fr))', gap: 5 }}>
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${schmal ? 4 : 7}, minmax(0, 1fr))`,
+                        gap: 5,
+                    }}
+                >
                     {PROGS.map(x => {
                         const atDev = x.k === dev.key;
                         const disabled = !x.api && !atDev;
@@ -577,7 +586,7 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
                         );
                     })}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 7 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: schmal ? '1fr 1fr' : '1fr 1fr 1fr', gap: 7 }}>
                     <Step
                         caption="TEMPERATUR"
                         value={tempText(sel.temp)}
@@ -608,6 +617,7 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
                         }}
                         style={{
                             ...box,
+                            ...(schmal ? { gridColumn: '1 / -1' } : null),
                             cursor: 'pointer',
                             justifyContent: 'space-between',
                             color: v('text'),
@@ -644,7 +654,13 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
                         </span>
                     </button>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(6, minmax(0, 1fr))', gap: 5 }}>
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${schmal ? 3 : 6}, minmax(0, 1fr))`,
+                        gap: 5,
+                    }}
+                >
                     {EXTRAS.map(e => {
                         const t = extraText(e, devExtras[e.api]);
                         const ok = prog.only.includes(e.k);
@@ -863,8 +879,9 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
                 <div
                     style={{
                         display: 'grid',
-                        gridTemplateColumns: '170px 1fr',
-                        gap: 16,
+                        gridTemplateColumns: schmal ? '1fr' : '170px 1fr',
+                        justifyItems: schmal ? 'center' : undefined,
+                        gap: schmal ? 10 : 16,
                         alignItems: 'center',
                         background: '#26262a',
                         border: `1px solid ${v('border')}`,
@@ -1091,7 +1108,13 @@ export function WaschPopup(p: WaschPopupProps): React.JSX.Element {
                         {p.washes} Wäschen gezählt · Telegram bei fällig
                     </small>
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, minmax(0, 1fr))', gap: 6 }}>
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: `repeat(${schmal ? 3 : 5}, minmax(0, 1fr))`,
+                        gap: 6,
+                    }}
+                >
                     {careCards}
                 </div>
             </div>

@@ -2,12 +2,14 @@
  * Popup of the aquarium tile (spec Claude-Specs/chihiros-aquarium.md, part A): which device causes the warning?
  * Summary (water, CO2, devices in order), problems on top, then all devices in two columns by group.
  * Only shows; controls and settings follow in the tank view (phase 6, long press). Look accepted 18.11.2026.
+ * In the narrow mode of the iPhone app (lib/schmal.ts) everything is in one column.
  */
 import React from 'react';
 
 import { spalten, type Stufe, type Zeile, zusammenfassung } from '../lib/aquarium';
 import { fonts, v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
+import { SchmalKontext, useSchmal } from './Schmal';
 
 /** a list is read, not operated: stay open longer than the control popups */
 const IDLE_MS = 60_000;
@@ -40,6 +42,7 @@ function Led({ stufe, size = 8 }: { stufe: Stufe; size?: number }): React.JSX.El
 const ellipsis: React.CSSProperties = { whiteSpace: 'nowrap', overflow: 'hidden', textOverflow: 'ellipsis' };
 
 function Reihe({ z, odd }: { z: Zeile; odd: boolean }): React.JSX.Element {
+    const schmal = React.useContext(SchmalKontext);
     const bg =
         z.stufe === 'rot'
             ? 'rgba(229,72,77,.09)'
@@ -52,12 +55,12 @@ function Reihe({ z, odd }: { z: Zeile; odd: boolean }): React.JSX.Element {
         <div
             style={{
                 display: 'grid',
-                gridTemplateColumns: '18px 132px 1fr',
+                gridTemplateColumns: schmal ? '18px 118px 1fr' : '18px 132px 1fr',
                 alignItems: 'center',
-                height: 30,
+                height: schmal ? 34 : 30,
                 padding: '0 8px',
                 borderRadius: 8,
-                fontSize: 13,
+                fontSize: schmal ? 14 : 13,
                 background: bg,
             }}
         >
@@ -129,6 +132,7 @@ export function AquariumPopup(p: {
     const restart = useAutoClose(p.onClose, 'aquarium');
     React.useEffect(() => restart(IDLE_MS), [restart]);
     const touch = (): void => restart(IDLE_MS);
+    const schmal = !!useSchmal();
 
     const s = zusammenfassung(p.liste);
     const sp = spalten(p.liste);
@@ -157,7 +161,8 @@ export function AquariumPopup(p: {
                     style={{
                         display: 'flex',
                         alignItems: 'center',
-                        gap: 14,
+                        flexWrap: schmal ? 'wrap' : undefined,
+                        gap: schmal ? '6px 12px' : 14,
                         padding: '10px 14px',
                         borderRadius: 14,
                         ...sumStyle,
@@ -165,7 +170,13 @@ export function AquariumPopup(p: {
                 >
                     <Led stufe={s.stufe} />
                     <b style={{ fontSize: 17 }}>{s.titel}</b>
-                    <span style={{ marginLeft: 'auto', display: 'flex', gap: 16 }}>
+                    <span
+                        style={
+                            schmal
+                                ? { width: '100%', display: 'flex', justifyContent: 'space-between', gap: 10 }
+                                : { marginLeft: 'auto', display: 'flex', gap: 16 }
+                        }
+                    >
                         <Wert
                             zahl={s.wasser}
                             text="Wasser"
@@ -198,14 +209,14 @@ export function AquariumPopup(p: {
                                 }}
                             >
                                 <Led stufe={z.stufe} />
-                                <b style={{ color: v('text'), minWidth: 150 }}>{z.name}</b>
+                                <b style={{ color: v('text'), minWidth: schmal ? 0 : 150, flex: 'none' }}>{z.name}</b>
                                 <span style={ellipsis}>{z.text}</span>
                             </div>
                         ))}
                     </div>
                 ) : null}
 
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '4px 18px' }}>
+                <div style={{ display: 'grid', gridTemplateColumns: schmal ? '1fr' : '1fr 1fr', gap: '4px 18px' }}>
                     <Spalte gruppen={sp.links} />
                     <Spalte gruppen={sp.rechts} />
                 </div>
@@ -213,8 +224,9 @@ export function AquariumPopup(p: {
                 <div
                     style={{
                         display: 'flex',
+                        flexDirection: schmal ? 'column' : 'row',
                         justifyContent: 'space-between',
-                        gap: 12,
+                        gap: schmal ? 2 : 12,
                         fontSize: 11,
                         color: v('text-2'),
                         borderTop: `1px solid ${v('border')}`,

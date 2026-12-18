@@ -22,11 +22,15 @@ import {
 } from '../lib/system';
 import { fonts, v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
+import { SchmalKontext, useSchmal } from './Schmal';
 import { ScrollPfeile } from './ScrollPfeile';
 
 /** a list is read, not operated: stay open longer than the control popups */
 const IDLE_MS = 90_000;
 const COLS = '146px 140px 58px 52px 54px 66px 1fr';
+/** iPhone app, folded (lib/schmal.ts): only name, state and update; the other columns are hidden */
+const COLS_SCHMAL = '1fr 128px 64px';
+const WEG: React.CSSProperties = { display: 'none' };
 const YELLOW = '#f2c14e';
 const MUTED = '#7c7a74';
 
@@ -94,11 +98,12 @@ function Zeile({ x, now, odd }: { x: Instanz; now: number; odd: boolean }): Reac
                 : 'transparent';
     const farbe =
         x.stufe === 'rot' ? v('warn-fg') : x.stufe === 'gelb' ? YELLOW : x.stufe === 'ok' ? v('text') : v('text-2');
+    const schmal = React.useContext(SchmalKontext);
     return (
         <div
             style={{
                 display: 'grid',
-                gridTemplateColumns: COLS,
+                gridTemplateColumns: schmal ? COLS_SCHMAL : COLS,
                 alignItems: 'center',
                 columnGap: 8,
                 padding: '0 8px',
@@ -127,16 +132,16 @@ function Zeile({ x, now, odd }: { x: Instanz; now: number; odd: boolean }): Reac
                 <Led stufe={x.stufe} />
                 {x.text}
             </span>
-            <span style={num}>{laeuft ? seitText(x.seit, now) : '—'}</span>
-            <span style={num}>{laeuft && x.rss ? `${x.rss} MB` : '—'}</span>
-            <span style={num}>{x.ver}</span>
+            <span style={schmal ? WEG : num}>{laeuft ? seitText(x.seit, now) : '—'}</span>
+            <span style={schmal ? WEG : num}>{laeuft && x.rss ? `${x.rss} MB` : '—'}</span>
+            <span style={schmal ? WEG : num}>{x.ver}</span>
             {x.avail ? (
                 <span style={{ ...cell, color: YELLOW, fontWeight: 600 }}>→ {x.avail}</span>
             ) : (
                 <span style={{ ...cell, color: MUTED }}>{x.eigen ? 'GitHub' : ''}</span>
             )}
             <span
-                style={{ ...cell, color: MUTED, fontSize: 12 }}
+                style={schmal ? WEG : { ...cell, color: MUTED, fontSize: 12 }}
                 title={x.fehler?.letzte}
             >
                 {x.fehler ? (
@@ -190,6 +195,7 @@ export function SystemPopup(p: {
         : '–';
     const stufe = p.steht ? 'rot' : n.prob ? (p.liste.liste.some(x => x.stufe === 'rot') ? 'rot' : 'gelb') : 'ok';
 
+    const schmal = !!useSchmal();
     return (
         <Frame
             kind="SYSTEM"
@@ -243,8 +249,18 @@ export function SystemPopup(p: {
                                             color: v('text-2'),
                                         }}
                                     >
-                                        <span>{m.titel}</span>
-                                        <b style={{ color: v('text'), fontSize: 15, fontFamily: fonts.numbers }}>
+                                        <span style={cell}>
+                                            {schmal ? m.titel.replace('Arbeitsspeicher', 'RAM') : m.titel}
+                                        </span>
+                                        <b
+                                            style={{
+                                                color: v('text'),
+                                                fontSize: 15,
+                                                fontFamily: fonts.numbers,
+                                                whiteSpace: 'nowrap',
+                                                marginLeft: 6,
+                                            }}
+                                        >
                                             {m.prozent} %
                                         </b>
                                     </div>
@@ -284,7 +300,7 @@ export function SystemPopup(p: {
                     </div>
                 ) : null}
 
-                <div style={{ display: 'flex', gap: 6, marginBottom: 8 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6, marginBottom: 8 }}>
                     {FILTER.map(f => {
                         const on = filter === f.key;
                         const warn = f.key === 'prob' && n.prob > 0;
@@ -323,7 +339,7 @@ export function SystemPopup(p: {
                         <div
                             style={{
                                 display: 'grid',
-                                gridTemplateColumns: COLS,
+                                gridTemplateColumns: schmal ? COLS_SCHMAL : COLS,
                                 columnGap: 8,
                                 padding: '0 8px',
                                 height: 22,
@@ -338,11 +354,11 @@ export function SystemPopup(p: {
                         >
                             <span>Name</span>
                             <span>Zustand</span>
-                            <span>seit</span>
-                            <span>RAM</span>
-                            <span>Version</span>
+                            <span style={schmal ? WEG : undefined}>seit</span>
+                            <span style={schmal ? WEG : undefined}>RAM</span>
+                            <span style={schmal ? WEG : undefined}>Version</span>
                             <span>Update</span>
-                            <span>Fehler</span>
+                            <span style={schmal ? WEG : undefined}>Fehler</span>
                         </div>
                         <div
                             ref={listRef}
@@ -377,7 +393,7 @@ export function SystemPopup(p: {
                                             key={x.id}
                                             style={{
                                                 display: 'grid',
-                                                gridTemplateColumns: COLS,
+                                                gridTemplateColumns: schmal ? COLS_SCHMAL : COLS,
                                                 alignItems: 'center',
                                                 columnGap: 8,
                                                 padding: '0 8px',
@@ -392,11 +408,11 @@ export function SystemPopup(p: {
                                                 <Led stufe="info" />
                                                 ohne Prozess
                                             </span>
-                                            <span style={num}>—</span>
-                                            <span style={num}>—</span>
-                                            <span style={num}>{x.ver}</span>
+                                            <span style={schmal ? WEG : num}>—</span>
+                                            <span style={schmal ? WEG : num}>—</span>
+                                            <span style={schmal ? WEG : num}>{x.ver}</span>
                                             <span style={{ ...cell, color: YELLOW, fontWeight: 600 }}>→ {x.avail}</span>
-                                            <span />
+                                            <span style={schmal ? WEG : undefined} />
                                         </div>
                                     ))}
                                 </>
@@ -415,8 +431,9 @@ export function SystemPopup(p: {
                 <div
                     style={{
                         display: 'flex',
+                        flexDirection: schmal ? 'column' : 'row',
                         justifyContent: 'space-between',
-                        gap: 12,
+                        gap: schmal ? 2 : 12,
                         fontSize: 11,
                         color: v('text-2'),
                         borderTop: `1px solid ${v('border')}`,

@@ -24,6 +24,9 @@ const CSS = `
 .zb .lead{stroke:rgba(236,233,225,.8);stroke-width:1.2;fill:none}
 .zb .lead-halo{stroke:rgba(10,10,14,.75);stroke-width:4;fill:none;stroke-linejoin:round}
 .zb .side{position:absolute;right:14px;top:14px;bottom:14px;width:290px;display:flex;flex-direction:column;gap:8px}
+.zb.schmal{width:730px;height:auto;min-height:575px;border-radius:18px;box-shadow:none}
+.zb.schmal .side{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;margin:575px 14px 14px}
+.zb.schmal .sheet{left:10px;right:10px;width:auto;bottom:auto;height:555px}
 .zb .head{display:flex;align-items:center;gap:10px}
 .zb .head .t{flex:1}.zb .head .k{font-size:10.5px;letter-spacing:.14em;color:var(--zb-text2);font-weight:600}.zb .head h2{margin:0;font-size:20px;font-weight:600}
 .zb .x{width:44px;height:44px;border-radius:12px;border:1px solid var(--zb-swbd);background:var(--zb-swbg);color:var(--zb-text);font-size:17px;cursor:pointer;flex:none}

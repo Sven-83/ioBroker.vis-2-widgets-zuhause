@@ -54,7 +54,10 @@ import {
     windowsText,
 } from '../../lib/becken';
 import { backSvg, frontSvg, type Modell, PIPES, type Stufe } from './schnitt';
+import { schmalRahmen, type SchmalLage } from '../../lib/schmal';
+import { v } from '../../lib/theme';
 import { meldeEbene } from '../../lib/vis';
+import { useFensterMeldung, useSchmal } from '../Schmal';
 import { ensureBeckenStyles } from './style';
 import { startTank } from './tank';
 
@@ -93,6 +96,8 @@ interface S {
     renameText: string;
     msg: string;
     scale: number;
+    /** narrow mode: height of the one-column layout (px before scaling) */
+    schmalH: number;
     now: number;
     sel: string;
     pflegeTab: 'faellig' | 'verlauf' | 'aufgaben';
@@ -338,7 +343,27 @@ function ScrollBar({ target }: { target: React.RefObject<HTMLDivElement | null> 
     );
 }
 
-export class BeckenAnsicht extends React.Component<BeckenProps, S> {
+/** width of the drawing; in narrow mode the side panel goes below it (one column) */
+const ZEICHNUNG_W = 730;
+
+/**
+ * Tank view. In the narrow mode of the iPhone app (lib/schmal.ts) it sits in the visible part of the page,
+ * drawing on top and side panel below, scrollable (15.12.2026).
+ *
+ * @param p props of the tank view
+ */
+export function BeckenAnsicht(p: BeckenProps): React.JSX.Element {
+    const schmal = useSchmal();
+    useFensterMeldung(!!schmal);
+    return (
+        <BeckenAnsichtKlasse
+            {...p}
+            schmal={schmal}
+        />
+    );
+}
+
+class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: SchmalLage | null }, S> {
     state: S = {
         sheet: null,
         lampTab: 'farbe',
@@ -351,6 +376,7 @@ export class BeckenAnsicht extends React.Component<BeckenProps, S> {
         renameText: '',
         msg: '',
         scale: 1,
+        schmalH: 0,
         now: Date.now(),
         sel: 'ww',
         pflegeTab: 'faellig',
@@ -363,6 +389,8 @@ export class BeckenAnsicht extends React.Component<BeckenProps, S> {
     private back = React.createRef<SVGSVGElement>();
     private front = React.createRef<SVGSVGElement>();
     private body = React.createRef<HTMLDivElement>();
+    private zb = React.createRef<HTMLDivElement>();
+    private schmalBox = React.createRef<HTMLDivElement>();
     private stopTank?: () => void;
     private raf = 0;
     private clock?: ReturnType<typeof setInterval>;
@@ -376,6 +404,7 @@ export class BeckenAnsicht extends React.Component<BeckenProps, S> {
     componentDidMount(): void {
         ensureBeckenStyles();
         meldeEbene(this.ebeneId, true, () => this.props.onClose());
+        this.messeSchmal();
         window.addEventListener('resize', this.fit);
         window.addEventListener('keydown', this.onKey);
         this.fit();
@@ -442,6 +471,7 @@ export class BeckenAnsicht extends React.Component<BeckenProps, S> {
     }
 
     componentDidUpdate(): void {
+        this.messeSchmal();
         this.meldeSheet();
         this.collectParts();
     }
@@ -598,13 +628,24 @@ export class BeckenAnsicht extends React.Component<BeckenProps, S> {
 
     // ---------------------------------------------------------------- render
 
-    private open = (k: string): void =>
+    private open = (k: string): void => {
+        // narrow mode: the sheet covers the drawing at the top
+        this.schmalBox.current?.scrollTo({ top: 0 });
         this.setState(st => ({
             sheet: k,
             msg: '',
             renamePump: null,
             wasserTab: k === 'luefter' ? 'kuehl' : k === 'doctor' ? 'temp' : st.wasserTab,
         }));
+    };
+
+    /** narrow mode: height of the one-column layout, for the scaled box */
+    private messeSchmal(): void {
+        const h = this.props.schmal ? (this.zb.current?.offsetHeight ?? 0) : 0;
+        if (h !== this.state.schmalH) {
+            this.setState({ schmalH: h });
+        }
+    }
 
     private onDrawingClick = (e: React.MouseEvent): void => {
         const el = (e.target as Element).closest('[data-k]');
@@ -614,10 +655,61 @@ export class BeckenAnsicht extends React.Component<BeckenProps, S> {
         }
     };
 
+    private renderInhalt(m: Modell, s: number, schmal: boolean): React.JSX.Element {
+        return (
+            <div
+                ref={this.zb}
+                className={schmal ? 'zb schmal' : 'zb'}
+                role="dialog"
+                aria-label="Becken-Ansicht"
+                style={{ transform: s !== 1 ? `scale(${s})` : undefined, transformOrigin: 'top left' }}
+            >
+                <svg
+                    ref={this.back}
+                    className="lay"
+                    viewBox="0 0 730 575"
+                    onClick={this.onDrawingClick}
+                    dangerouslySetInnerHTML={{ __html: backSvg(m) }}
+                />
+                <canvas
+                    ref={this.canvas}
+                    className="tank"
+                />
+                <svg
+                    ref={this.front}
+                    className="lay"
+                    viewBox="0 0 730 575"
+                    onClick={this.onDrawingClick}
+                    dangerouslySetInnerHTML={{ __html: frontSvg(m) }}
+                />
+                {this.renderSide(m)}
+                {this.state.sheet ? this.renderSheet(m, this.state.sheet) : null}
+            </div>
+        );
+    }
+
     render(): React.JSX.Element {
         const m = this.buildModel();
         this.model = m;
-        const s = this.state.scale;
+        // same element tree in both modes, so folding the phone does not remount the canvas
+        const lage = this.props.schmal;
+        const r = lage ? schmalRahmen(lage, [window.innerWidth, window.innerHeight]) : null;
+        const s = r ? r.width / ZEICHNUNG_W : this.state.scale;
+        const box: React.CSSProperties = r
+            ? {
+                  position: 'absolute',
+                  left: r.left,
+                  top: r.top,
+                  width: r.width,
+                  height: r.maxHeight,
+                  transform: `scale(${r.zoom})`,
+                  transformOrigin: '0 0',
+                  overflowY: this.state.sheet ? 'hidden' : 'auto',
+                  overflowX: 'hidden',
+                  overscrollBehavior: 'contain',
+                  borderRadius: 18,
+              }
+            : { flex: 'none' };
         return createPortal(
             <div
                 onPointerDown={e => {
@@ -635,37 +727,63 @@ export class BeckenAnsicht extends React.Component<BeckenProps, S> {
                     justifyContent: 'center',
                 }}
             >
-                <div style={{ width: W * s, height: H * s, flex: 'none' }}>
+                <div
+                    ref={this.schmalBox}
+                    style={box}
+                >
+                    {r ? this.renderKopf() : null}
                     <div
-                        className="zb"
-                        role="dialog"
-                        aria-label="Becken-Ansicht"
-                        style={{ transform: s !== 1 ? `scale(${s})` : undefined, transformOrigin: 'top left' }}
+                        style={r ? { width: r.width, height: this.state.schmalH * s } : { width: W * s, height: H * s }}
                     >
-                        <svg
-                            ref={this.back}
-                            className="lay"
-                            viewBox="0 0 730 575"
-                            onClick={this.onDrawingClick}
-                            dangerouslySetInnerHTML={{ __html: backSvg(m) }}
-                        />
-                        <canvas
-                            ref={this.canvas}
-                            className="tank"
-                        />
-                        <svg
-                            ref={this.front}
-                            className="lay"
-                            viewBox="0 0 730 575"
-                            onClick={this.onDrawingClick}
-                            dangerouslySetInnerHTML={{ __html: frontSvg(m) }}
-                        />
-                        {this.renderSide(m)}
-                        {this.state.sheet ? this.renderSheet(m, this.state.sheet) : null}
+                        {this.renderInhalt(m, s, !!r)}
                     </div>
                 </div>
             </div>,
             document.body,
+        );
+    }
+
+    /**
+     * Narrow mode only: the same head as every other popup (Frame in ControlPopups: kind, title, ✕ at the top
+     * right, Sven 17.12.2026) above the drawing; the head of the side bar is left out then.
+     */
+    private renderKopf(): React.JSX.Element {
+        return (
+            <div
+                style={{
+                    display: 'flex',
+                    alignItems: 'center',
+                    gap: 10,
+                    padding: '16px 16px 12px',
+                    background: v('card'),
+                    color: v('text'),
+                    fontFamily: 'Barlow, system-ui, sans-serif',
+                }}
+            >
+                <div style={{ flex: 1, display: 'flex', flexDirection: 'column' }}>
+                    <span style={{ fontSize: 12, letterSpacing: '0.1em', fontWeight: 600, color: v('text-2') }}>
+                        AQUARIUM · TECHNIK
+                    </span>
+                    <span style={{ fontSize: 20, fontWeight: 600 }}>Becken-Ansicht</span>
+                </div>
+                <button
+                    type="button"
+                    className="zh-btn"
+                    aria-label="Schließen"
+                    onClick={this.props.onClose}
+                    style={{
+                        width: 44,
+                        height: 44,
+                        borderRadius: 12,
+                        border: `1px solid ${v('sw-off-bd')}`,
+                        background: v('sw-off-bg'),
+                        color: v('text'),
+                        fontSize: 18,
+                    }}
+                >
+                    ✕
+                </button>
+            </div>
         );
     }
 
@@ -687,7 +805,10 @@ export class BeckenAnsicht extends React.Component<BeckenProps, S> {
         const timer = co2Win.length > 0 && !(co2Win.length === 1 && co2Win[0][0] === 0 && co2Win[0][1] >= 1439);
         return (
             <div className="side">
-                <div className="head">
+                <div
+                    className="head"
+                    style={this.props.schmal ? { display: 'none' } : undefined}
+                >
                     <div className="t">
                         <div className="k">AQUARIUM · TECHNIK</div>
                         <h2>Becken-Ansicht</h2>

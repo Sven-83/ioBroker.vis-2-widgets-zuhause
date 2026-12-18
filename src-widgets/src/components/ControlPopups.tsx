@@ -18,8 +18,10 @@ import {
     POPUP_CLOSE_MS,
 } from '../lib/plan';
 import { fonts, v } from '../lib/theme';
+import { schmalRahmen } from '../lib/schmal';
 import { useEbene } from './Ebene';
 import { Icon } from './Icon';
+import { SchmalKontext, useFensterMeldung, useSchmal } from './Schmal';
 
 /**
  * Timer that closes the popup; restart with the delay of the last input.
@@ -123,6 +125,10 @@ export function Frame({
     /** false: a tap outside does not close (calibration) */
     backdropCloses?: boolean;
 }): React.JSX.Element {
+    // iPhone app zoomed in: the popup goes into the visible part, in phone size (lib/schmal.ts)
+    const schmal = useSchmal();
+    const r = schmal ? schmalRahmen(schmal, [window.innerWidth, window.innerHeight]) : null;
+    useFensterMeldung(!!r);
     return createPortal(
         <div
             onPointerDown={e => backdropCloses && e.target === e.currentTarget && onClose()}
@@ -142,17 +148,35 @@ export function Frame({
                 role="dialog"
                 aria-label={label}
                 style={{
-                    width,
-                    maxWidth: 'calc(100vw - 32px)',
-                    transition: 'width .25s ease',
+                    ...(r
+                        ? {
+                              position: 'absolute',
+                              left: r.left,
+                              top: r.top,
+                              width: r.width,
+                              maxHeight: r.maxHeight,
+                              transform: `scale(${r.zoom})`,
+                              transformOrigin: '0 0',
+                              overflowY: 'auto',
+                              scrollbarWidth: 'thin',
+                              scrollbarColor: '#55555c transparent',
+                              transition: 'top .25s ease, max-height .25s ease',
+                              padding: 16,
+                              gap: 12,
+                          }
+                        : {
+                              width,
+                              maxWidth: 'calc(100vw - 32px)',
+                              transition: 'width .25s ease',
+                              padding: 20,
+                              gap: 16,
+                          }),
                     boxSizing: 'border-box',
                     background: v('card'),
                     border: `1px solid ${v('sw-off-bd')}`,
                     borderRadius: 22,
-                    padding: 20,
                     display: 'flex',
                     flexDirection: 'column',
-                    gap: 16,
                     boxShadow: '0 20px 60px rgba(0,0,0,0.5)',
                 }}
             >
@@ -181,7 +205,7 @@ export function Frame({
                         ✕
                     </button>
                 </div>
-                {children}
+                <SchmalKontext.Provider value={!!r}>{children}</SchmalKontext.Provider>
                 {hint ? <span style={{ fontSize: 11, color: v('text-2'), textAlign: 'center' }}>{hint}</span> : null}
             </div>
         </div>,

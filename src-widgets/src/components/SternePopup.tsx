@@ -21,6 +21,7 @@ import {
 } from '../lib/sterne';
 import { v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
+import { useSchmal } from './Schmal';
 
 const SIZE = 330;
 const C = SIZE / 2;
@@ -241,6 +242,8 @@ function arcPath(a0: number, a1: number, r: number): string {
 
 export function SternePopup(p: SternePopupProps): React.JSX.Element {
     const restart = useAutoClose(p.onClose);
+    // iPhone app, folded (lib/schmal.ts): colour wheel above the switches
+    const schmal = !!useSchmal();
     const [draft, setDraft] = React.useState<Draft>({});
     const [drag, setDrag] = React.useState<Drag>(null);
     const box = React.useRef<HTMLDivElement>(null);
@@ -368,7 +371,14 @@ export function SternePopup(p: SternePopupProps): React.JSX.Element {
                 style={{ display: 'flex', flexDirection: 'column', gap: 6 }}
             >
                 <span style={{ fontSize: 12, color: v('text-2') }}>{p.status}</span>
-                <div style={{ display: 'grid', gridTemplateColumns: `${SIZE}px 1fr`, gap: 10, alignItems: 'center' }}>
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: schmal ? '1fr' : `${SIZE}px 1fr`,
+                        gap: 10,
+                        alignItems: 'center',
+                    }}
+                >
                     <div
                         ref={box}
                         onPointerDown={onDown}
@@ -379,6 +389,7 @@ export function SternePopup(p: SternePopupProps): React.JSX.Element {
                             position: 'relative',
                             width: SIZE,
                             height: SIZE,
+                            justifySelf: schmal ? 'center' : undefined,
                             touchAction: 'none',
                             cursor: 'pointer',
                         }}

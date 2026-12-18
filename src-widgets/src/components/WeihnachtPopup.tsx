@@ -35,6 +35,7 @@ import {
 } from '../lib/weihnacht';
 import { v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
+import { useSchmal } from './Schmal';
 import { ScrollPfeile } from './ScrollPfeile';
 import { KreisIcon, MiniIcon, SunsetIcon } from './WeihnachtIcons';
 
@@ -306,6 +307,8 @@ function DayBar({
 
 export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
     const restart = useAutoClose(p.onClose, 'weihnacht');
+    // iPhone app, folded (lib/schmal.ts): Fertig/Abbrechen below the two time wheels
+    const schmal = !!useSchmal();
     const today = weekdayIndex(p.now);
     const [sel, setSel] = React.useState(0);
     const [day, setDay] = React.useState(today);
@@ -733,7 +736,7 @@ export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
                     {preset([5, 6], 'Sa+So')}
                     {preset([0, 1, 2, 3, 4, 5, 6], 'Alle')}
                 </div>
-                <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 96px', gap: 10 }}>
+                <div style={{ display: 'grid', gridTemplateColumns: schmal ? '1fr 1fr' : '1fr 1fr 96px', gap: 10 }}>
                     <div style={box}>
                         {top(
                             'VON',
@@ -809,13 +812,24 @@ export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
                             />
                         )}
                     </div>
-                    <div style={{ display: 'flex', flexDirection: 'column', gap: 8 }}>
+                    <div
+                        style={{
+                            display: 'flex',
+                            flexDirection: schmal ? 'row-reverse' : 'column',
+                            gap: 8,
+                            gridColumn: schmal ? '1 / -1' : undefined,
+                        }}
+                    >
                         <button
                             type="button"
                             className="zh-btn"
                             disabled={invalidDays.length > 0}
                             onClick={save}
-                            style={btn(true, { height: 71, opacity: invalidDays.length ? 0.35 : 1 })}
+                            style={btn(true, {
+                                height: schmal ? 54 : 71,
+                                flex: schmal ? 1 : undefined,
+                                opacity: invalidDays.length ? 0.35 : 1,
+                            })}
                         >
                             Fertig
                         </button>
@@ -823,7 +837,7 @@ export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
                             type="button"
                             className="zh-btn"
                             onClick={() => setEdit(null)}
-                            style={btn(false, { height: 71 })}
+                            style={btn(false, { height: schmal ? 54 : 71, flex: schmal ? 1 : undefined })}
                         >
                             Abbrechen
                         </button>

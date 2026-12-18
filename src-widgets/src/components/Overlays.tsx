@@ -5,10 +5,31 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 
 import { pinKey } from '../lib/model';
+import { schmalRahmen } from '../lib/schmal';
 import { fonts, v } from '../lib/theme';
 import { useEbene } from './Ebene';
+import { useFensterMeldung, useSchmal } from './Schmal';
 
-function Backdrop({ onClose, children }: { onClose: () => void; children: React.ReactNode }): React.JSX.Element {
+/**
+ * Dark layer over the page with the dialog in the middle. In the narrow mode of the iPhone app (lib/schmal.ts)
+ * the dialog goes into the part of the page that is on screen, in phone size; `breite`/`hoehe` (the dialog's own
+ * size) let a larger dialog shrink to fit there.
+ */
+function Backdrop({
+    onClose,
+    children,
+    breite,
+    hoehe,
+}: {
+    onClose: () => void;
+    children: React.ReactNode;
+    breite?: number;
+    hoehe?: number;
+}): React.JSX.Element {
+    const schmal = useSchmal();
+    const r = schmal ? schmalRahmen(schmal, [window.innerWidth, window.innerHeight]) : null;
+    useFensterMeldung(!!r);
+    const k = r ? Math.min(1, breite ? r.width / breite : 1, hoehe ? r.maxHeight / hoehe : 1) : 1;
     return createPortal(
         <div
             onPointerDown={e => {
@@ -28,7 +49,48 @@ function Backdrop({ onClose, children }: { onClose: () => void; children: React.
                 color: v('text'),
             }}
         >
-            {children}
+            {r ? (
+                <div
+                    onPointerDown={e => {
+                        if (e.target === e.currentTarget) {
+                            onClose();
+                        }
+                    }}
+                    style={{
+                        position: 'absolute',
+                        left: r.left,
+                        top: r.top,
+                        width: r.width,
+                        height: r.maxHeight,
+                        transform: `scale(${r.zoom})`,
+                        transformOrigin: '0 0',
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    }}
+                >
+                    {k < 1 && breite && hoehe ? (
+                        // shrink a large dialog (VIS view) as a whole; the outer box keeps the shrunk size for centring
+                        <div style={{ position: 'relative', flex: 'none', width: breite * k, height: hoehe * k }}>
+                            <div
+                                style={{
+                                    position: 'absolute',
+                                    left: 0,
+                                    top: 0,
+                                    transform: `scale(${k})`,
+                                    transformOrigin: '0 0',
+                                }}
+                            >
+                                {children}
+                            </div>
+                        </div>
+                    ) : (
+                        children
+                    )}
+                </div>
+            ) : (
+                children
+            )}
         </div>,
         document.body,
     );
@@ -205,7 +267,11 @@ export function ViewPopup(p: ViewPopupProps): React.JSX.Element {
         };
     }, [restart, onClose]);
     return (
-        <Backdrop onClose={onClose}>
+        <Backdrop
+            onClose={onClose}
+            breite={p.width}
+            hoehe={p.height}
+        >
             <div
                 role="dialog"
                 aria-label={p.title || 'Popup'}

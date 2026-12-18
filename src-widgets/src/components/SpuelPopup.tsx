@@ -17,6 +17,7 @@ import {
 } from '../lib/spuelmaschine';
 import { v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
+import { useSchmal } from './Schmal';
 
 /** symbols of the four hints (24 x 24, line style); also used on the tile */
 export const HINT_ICON: Record<Hint, string> = {
@@ -70,6 +71,8 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
     const restart = useAutoClose(p.onClose);
     React.useEffect(() => restart(POPUP_IDLE_MS), [restart]);
     const offline = p.phase === 'offline';
+    // iPhone app, folded (lib/schmal.ts): ring above the values, maintenance in two columns
+    const schmal = !!useSchmal();
     const R = 62;
     const C = 2 * Math.PI * R;
     const ringColour = p.phase === 'laeuft' || p.phase === 'fertig' ? v('st-led') : 'transparent';
@@ -94,8 +97,9 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
             <div
                 style={{
                     display: 'grid',
-                    gridTemplateColumns: '180px 1fr',
-                    gap: 18,
+                    gridTemplateColumns: schmal ? '1fr' : '180px 1fr',
+                    justifyItems: schmal ? 'center' : undefined,
+                    gap: schmal ? 10 : 18,
                     alignItems: 'center',
                     background: '#26262a',
                     border: `1px solid ${v('border')}`,
@@ -165,7 +169,7 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
             </div>
 
             <span style={{ fontSize: 11.5, letterSpacing: '0.1em', fontWeight: 600, color: v('text-2') }}>WARTUNG</span>
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(4, minmax(0, 1fr))', gap: 8 }}>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${schmal ? 2 : 4}, minmax(0, 1fr))`, gap: 8 }}>
                 {HINTS.map(h => {
                     const on = !offline && p.hints.includes(h);
                     return (
@@ -174,7 +178,7 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
                             style={{
                                 minWidth: 0,
                                 overflow: 'hidden',
-                                height: 108,
+                                height: schmal ? 92 : 108,
                                 borderRadius: 13,
                                 boxSizing: 'border-box',
                                 padding: '9px 10px',

@@ -8,9 +8,12 @@ import { signal, type TabletView } from '../lib/tablets';
 import { fonts, v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
 import { Empfang, FARBE, LadeRing, ZAHL } from './LadeRing';
+import { useSchmal } from './Schmal';
 
 const IDLE_MS = 60_000;
 const RING = 124;
+/** ring in the narrow mode of the iPhone app (one tablet per row, ring left) */
+const RING_S = 104;
 const DICKE = 11;
 const GOLD = '#f2c14e';
 
@@ -64,9 +67,10 @@ function leistung(t: TabletView): React.ReactNode {
     return `${t.watt.toLocaleString('de-DE', { maximumFractionDigits: 1 })} W`;
 }
 
-function Karte({ t, i }: { t: TabletView; i: number }): React.JSX.Element {
+function Karte({ t, i, schmal }: { t: TabletView; i: number; schmal: boolean }): React.JSX.Element {
     const s = signal(t.rssi);
     const rot = t.art === 'problem';
+    const ring = schmal ? RING_S : RING;
     return (
         <div
             style={{
@@ -93,69 +97,88 @@ function Karte({ t, i }: { t: TabletView; i: number }): React.JSX.Element {
                 />
             </div>
             <div
-                style={{
-                    position: 'relative',
-                    width: RING,
-                    height: RING,
-                    margin: '12px auto 10px',
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                }}
+                style={
+                    schmal
+                        ? {
+                              display: 'grid',
+                              gridTemplateColumns: `${RING_S + 8}px minmax(0, 1fr)`,
+                              gap: 12,
+                              marginTop: 6,
+                          }
+                        : undefined
+                }
             >
-                <LadeRing
-                    art={t.art}
-                    akku={t.akku}
-                    r={(RING - DICKE) / 2}
-                    dicke={DICKE}
-                    n={20}
-                    versatz={i / 3}
-                />
-                <span
-                    style={{
-                        fontFamily: fonts.numbers,
-                        fontWeight: 600,
-                        fontSize: 44,
-                        lineHeight: 1,
-                        color: ZAHL[t.art],
-                        textShadow: `0 0 14px ${FARBE[t.art]}88`,
-                    }}
-                >
-                    {t.akku ?? '–'}
-                    <small style={{ fontSize: 20, marginLeft: 2 }}>%</small>
-                </span>
+                <div>
+                    <div
+                        style={{
+                            position: 'relative',
+                            width: ring,
+                            height: ring,
+                            margin: schmal ? '4px auto 6px' : '12px auto 10px',
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                        }}
+                    >
+                        <LadeRing
+                            art={t.art}
+                            akku={t.akku}
+                            r={(ring - DICKE) / 2}
+                            dicke={DICKE}
+                            n={20}
+                            versatz={i / 3}
+                        />
+                        <span
+                            style={{
+                                fontFamily: fonts.numbers,
+                                fontWeight: 600,
+                                fontSize: schmal ? 36 : 44,
+                                lineHeight: 1,
+                                color: ZAHL[t.art],
+                                textShadow: `0 0 14px ${FARBE[t.art]}88`,
+                            }}
+                        >
+                            {t.akku ?? '–'}
+                            <small style={{ fontSize: 20, marginLeft: 2 }}>%</small>
+                        </span>
+                    </div>
+                    <div
+                        style={{
+                            minHeight: 36,
+                            display: 'flex',
+                            alignItems: 'center',
+                            justifyContent: 'center',
+                            textAlign: 'center',
+                            fontSize: schmal ? 13 : 14,
+                            lineHeight: 1.25,
+                            fontWeight: 600,
+                            color: rot ? v('warn-fg') : t.art === 'laedt' ? GOLD : v('text'),
+                            marginBottom: 6,
+                        }}
+                    >
+                        {t.text}
+                    </div>
+                </div>
+                <div>
+                    <Zeile name="Steckdose">{t.dose === null ? '–' : t.dose ? 'an' : 'aus'}</Zeile>
+                    <Zeile name="Leistung">{leistung(t)}</Zeile>
+                    <Zeile name="Empfang">
+                        {t.empfang === false ? (
+                            <span style={{ color: v('warn-fg') }}>keiner</span>
+                        ) : (
+                            <>
+                                <Balken n={s.balken} />
+                                {s.text}
+                                {s.balken ? (
+                                    <small style={{ color: v('text-2'), fontWeight: 500 }}>{t.rssi} dBm</small>
+                                ) : null}
+                            </>
+                        )}
+                    </Zeile>
+                    <Zeile name="Akku-Temperatur">{t.grad === null ? '–' : `${Math.round(t.grad)} °C`}</Zeile>
+                    <Zeile name="Lädt bis">{t.ziel} %</Zeile>
+                </div>
             </div>
-            <div
-                style={{
-                    minHeight: 36,
-                    display: 'flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    textAlign: 'center',
-                    fontSize: 14,
-                    lineHeight: 1.25,
-                    fontWeight: 600,
-                    color: rot ? v('warn-fg') : t.art === 'laedt' ? GOLD : v('text'),
-                    marginBottom: 6,
-                }}
-            >
-                {t.text}
-            </div>
-            <Zeile name="Steckdose">{t.dose === null ? '–' : t.dose ? 'an' : 'aus'}</Zeile>
-            <Zeile name="Leistung">{leistung(t)}</Zeile>
-            <Zeile name="Empfang">
-                {t.empfang === false ? (
-                    <span style={{ color: v('warn-fg') }}>keiner</span>
-                ) : (
-                    <>
-                        <Balken n={s.balken} />
-                        {s.text}
-                        {s.balken ? <small style={{ color: v('text-2'), fontWeight: 500 }}>{t.rssi} dBm</small> : null}
-                    </>
-                )}
-            </Zeile>
-            <Zeile name="Akku-Temperatur">{t.grad === null ? '–' : `${Math.round(t.grad)} °C`}</Zeile>
-            <Zeile name="Lädt bis">{t.ziel} %</Zeile>
         </div>
     );
 }
@@ -167,6 +190,8 @@ export function TabletsPopup(p: {
     onClose: () => void;
 }): React.JSX.Element {
     const restart = useAutoClose(p.onClose, 'tablets');
+    // iPhone app, folded (lib/schmal.ts): one tablet per row (Sven 17.12.2026)
+    const schmal = !!useSchmal();
     React.useEffect(() => restart(IDLE_MS), [restart]);
     return (
         <Frame
@@ -180,13 +205,18 @@ export function TabletsPopup(p: {
             <div
                 className={p.levelClass}
                 onPointerDown={() => restart(IDLE_MS)}
-                style={{ display: 'grid', gridTemplateColumns: `repeat(${p.liste.length}, minmax(0, 1fr))`, gap: 12 }}
+                style={{
+                    display: 'grid',
+                    gridTemplateColumns: schmal ? '1fr' : `repeat(${p.liste.length}, minmax(0, 1fr))`,
+                    gap: schmal ? 10 : 12,
+                }}
             >
                 {p.liste.map((t, i) => (
                     <Karte
                         key={`${i}-${t.name}`}
                         t={t}
                         i={i}
+                        schmal={schmal}
                     />
                 ))}
             </div>
