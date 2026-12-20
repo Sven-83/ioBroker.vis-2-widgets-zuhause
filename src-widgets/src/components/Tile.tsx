@@ -55,7 +55,7 @@ export interface TileProps {
     levelClass?: string;
     /** name for screen readers, when it differs from the visible label */
     ariaLabel?: string;
-    /** small second line under the label (e.g. humidity) */
+    /** small line at the bottom edge (e.g. humidity); icon and label keep their place */
     sub?: string;
     /** leaves out an empty label, so the icon sits in the middle */
     hideEmptyLabel?: boolean;
@@ -201,11 +201,14 @@ export function Tile(p: TileProps): React.JSX.Element {
                 </span>
             ) : null}
             {p.sub ? (
+                // pinned to the bottom edge: icon and label stay where they are on the other tiles
                 <span
                     style={{
-                        position: 'relative',
-                        marginTop: -4,
-                        maxWidth: TILE_BASE - 8,
+                        position: 'absolute',
+                        left: 4,
+                        right: diag.length ? 22 : 4,
+                        bottom: 6,
+                        textAlign: 'center',
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',

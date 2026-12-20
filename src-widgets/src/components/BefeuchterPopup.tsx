@@ -45,14 +45,14 @@ export function ensureBefeuchterStyles(): void {
 
 const STRICH = 'c1.6-.6.2-2 1.2-2.8s1.6-.6 1-1.6';
 
-/** tile picture: drawn in 40 x 36, cut to the tank so it is as big as the other tile icons */
+/** tile picture: drawn in 40 x 36, cut to the tank; 30 x 30 like the other tile icons, air strokes rise above it */
 export function BefeuchterBild({ on, size = 30 }: { on: boolean; size?: number }): React.JSX.Element {
     return (
         <svg
             className={on ? 'zh-bef zh-bef-on' : 'zh-bef'}
             width={size}
-            height={(size * 32) / 28}
-            viewBox="6 3 28 32"
+            height={size}
+            viewBox="6 7 28 28"
             fill="none"
             stroke="currentColor"
             strokeWidth={1.9}
