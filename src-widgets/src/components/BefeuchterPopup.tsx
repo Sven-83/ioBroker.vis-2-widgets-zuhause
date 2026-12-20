@@ -1,0 +1,464 @@
+/*
+ * Humidifier: picture of the tile (variant C, Sven 20.12.2026: tank with lid grille, wavy air strokes drift
+ * up at an angle while it runs) and the popup (Aus / An / Auto, run time or auto settings, humidity ring).
+ * Pure presentation: every change goes to the widget, which writes it for the script.
+ */
+import React from 'react';
+
+import {
+    HYSTERESE,
+    SCHNELLWAHL,
+    fmtDauer,
+    fmtRh,
+    heuteText,
+    statusText,
+    stepLaufzeit,
+    stepZiel,
+    tippenText,
+    type BefModus,
+    type BefStatus,
+} from '../lib/befeuchter';
+import { POPUP_CLOSE_MS } from '../lib/plan';
+import { v } from '../lib/theme';
+import { Frame, useAutoClose } from './ControlPopups';
+import { SchmalKontext } from './Schmal';
+
+/** ring colour: water / humidity (Sven 20.12.: the ring stays blue, nothing else) */
+const WASSER = '#6cc4ee';
+
+export const BEFEUCHTER_CSS = `
+@keyframes zh-bef-luft{0%{opacity:0;transform:translate(-1.5px,3.5px)}30%{opacity:1}100%{opacity:0;transform:translate(4px,-7px)}}
+.zh-bef .zh-a-bef{opacity:0}
+.zh-bef-on .zh-a-bef{transform-box:fill-box;animation:zh-bef-luft 3s ease-out infinite}
+.zh-bef-on .zh-a-bef.zh-bef-d1{animation-delay:1s}.zh-bef-on .zh-a-bef.zh-bef-d2{animation-delay:2s}
+.zh-still .zh-bef-on .zh-a-bef{opacity:.8}
+`;
+
+export function ensureBefeuchterStyles(): void {
+    if (!document.getElementById('zh-bef-css')) {
+        const s = document.createElement('style');
+        s.id = 'zh-bef-css';
+        s.textContent = BEFEUCHTER_CSS;
+        document.head.appendChild(s);
+    }
+}
+
+const STRICH = 'c1.6-.6.2-2 1.2-2.8s1.6-.6 1-1.6';
+
+/** tile picture: drawn in 40 x 36, cut to the tank so it is as big as the other tile icons */
+export function BefeuchterBild({ on, size = 30 }: { on: boolean; size?: number }): React.JSX.Element {
+    return (
+        <svg
+            className={on ? 'zh-bef zh-bef-on' : 'zh-bef'}
+            width={size}
+            height={(size * 32) / 28}
+            viewBox="6 3 28 32"
+            fill="none"
+            stroke="currentColor"
+            strokeWidth={1.9}
+            strokeLinecap="round"
+            strokeLinejoin="round"
+            aria-hidden
+            style={{ overflow: 'visible' }}
+        >
+            <path d="M10 15.5h20V30a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4z" />
+            <path d="M10 15.5a10 2.6 0 0 1 20 0" />
+            <path
+                d="M13.3 13.6v2.4M16.7 13.6v2.4M20 13.6v2.4M23.3 13.6v2.4M26.7 13.6v2.4"
+                strokeWidth={1.5}
+            />
+            <path d="M10 20h20" />
+            <path
+                d="M15 29h10"
+                opacity={0.4}
+            />
+            <path
+                className="zh-a-bef zh-bef-d0"
+                d={`M14.5 10.5${STRICH}`}
+            />
+            <path
+                className="zh-a-bef zh-bef-d1"
+                d={`M19 10.5${STRICH}`}
+            />
+            <path
+                className="zh-a-bef zh-bef-d2"
+                d={`M23.5 10.5${STRICH}`}
+            />
+        </svg>
+    );
+}
+
+function Ring({ rh, ziel }: { rh: number | null; ziel: number }): React.JSX.Element {
+    const r = 78;
+    const c = 2 * Math.PI * r;
+    const a = (x: number): number => Math.max(0, Math.min(1, x / 100));
+    const unten = ziel - HYSTERESE;
+    return (
+        <svg
+            width={200}
+            height={200}
+            viewBox="0 0 200 200"
+            role="img"
+            aria-label={`Luftfeuchte ${fmtRh(rh)} Prozent, Ziel ${ziel} Prozent`}
+        >
+            <circle
+                cx={100}
+                cy={100}
+                r={r}
+                fill="none"
+                stroke={v('border')}
+                strokeWidth={14}
+            />
+            <circle
+                cx={100}
+                cy={100}
+                r={r}
+                fill="none"
+                stroke={WASSER}
+                strokeOpacity={0.28}
+                strokeWidth={14}
+                strokeDasharray={`${(c * (ziel - unten)) / 100} ${c}`}
+                strokeDashoffset={-c * a(unten)}
+                transform="rotate(-90 100 100)"
+            />
+            {rh !== null ? (
+                <circle
+                    cx={100}
+                    cy={100}
+                    r={r}
+                    fill="none"
+                    stroke={WASSER}
+                    strokeWidth={6}
+                    strokeLinecap="round"
+                    strokeDasharray={`${c * a(rh)} ${c}`}
+                    transform="rotate(-90 100 100)"
+                    style={{ transition: 'stroke-dasharray .8s' }}
+                />
+            ) : null}
+            <text
+                x={100}
+                y={104}
+                textAnchor="middle"
+                fill={v('text')}
+                fontWeight={600}
+                fontSize={40}
+            >
+                {fmtRh(rh)}
+                <tspan fontSize={20}> %</tspan>
+            </text>
+            <text
+                x={100}
+                y={128}
+                textAnchor="middle"
+                fill={v('text-2')}
+                fontSize={12}
+            >
+                Luftfeuchte · Ziel {ziel} %
+            </text>
+        </svg>
+    );
+}
+
+function Knopf({
+    text,
+    sel,
+    onClick,
+    disabled,
+    height = 44,
+    flex,
+}: {
+    text: string;
+    sel?: boolean;
+    onClick: () => void;
+    disabled?: boolean;
+    height?: number;
+    flex?: number;
+}): React.JSX.Element {
+    return (
+        <button
+            type="button"
+            className="zh-btn"
+            aria-pressed={sel}
+            disabled={disabled}
+            onClick={onClick}
+            style={{
+                flex,
+                height,
+                minWidth: height,
+                padding: '0 12px',
+                borderRadius: 12,
+                border: `1px solid ${sel ? v('sw-on') : v('sw-off-bd')}`,
+                background: sel ? v('sw-on') : v('sw-off-bg'),
+                color: sel ? v('sw-on-fg') : v('sw-off-fg'),
+                fontSize: 14,
+                fontWeight: 600,
+                opacity: disabled ? 0.45 : 1,
+            }}
+        >
+            {text}
+        </button>
+    );
+}
+
+function Zeile({
+    titel,
+    klein,
+    children,
+}: {
+    titel: string;
+    klein?: string;
+    children: React.ReactNode;
+}): React.JSX.Element {
+    return (
+        <div
+            style={{
+                display: 'flex',
+                alignItems: 'center',
+                justifyContent: 'space-between',
+                gap: 10,
+                minHeight: 46,
+                borderBottom: `1px solid ${v('border')}`,
+                fontSize: 14,
+            }}
+        >
+            <div style={{ display: 'flex', flexDirection: 'column' }}>
+                <span>{titel}</span>
+                {klein ? <small style={{ color: v('text-2'), fontSize: 12 }}>{klein}</small> : null}
+            </div>
+            <div style={{ display: 'flex', alignItems: 'center', gap: 8 }}>{children}</div>
+        </div>
+    );
+}
+
+function Schalter({ an, onClick, label }: { an: boolean; onClick: () => void; label: string }): React.JSX.Element {
+    return (
+        <button
+            type="button"
+            role="switch"
+            aria-checked={an}
+            aria-label={label}
+            onClick={onClick}
+            className="zh-btn"
+            style={{
+                width: 50,
+                height: 30,
+                borderRadius: 15,
+                border: 0,
+                padding: 0,
+                position: 'relative',
+                background: an ? v('sw-on') : v('sw-off-bd'),
+                transition: 'background .25s',
+            }}
+        >
+            <span
+                style={{
+                    position: 'absolute',
+                    top: 4,
+                    left: an ? 24 : 4,
+                    width: 22,
+                    height: 22,
+                    borderRadius: '50%',
+                    background: '#ddd',
+                    transition: 'left .25s',
+                }}
+            />
+        </button>
+    );
+}
+
+function Titel({ children }: { children: React.ReactNode }): React.JSX.Element {
+    return (
+        <div
+            style={{
+                fontSize: 12,
+                letterSpacing: '0.1em',
+                textTransform: 'uppercase',
+                color: v('text-2'),
+                fontWeight: 600,
+                margin: '14px 0 6px',
+            }}
+        >
+            {children}
+        </div>
+    );
+}
+
+export interface BefeuchterPopupProps {
+    title: string;
+    status: BefStatus;
+    letzte: string;
+    nachtruhe: boolean;
+    fensterPause: boolean;
+    /** text for the window line, e.g. "7 Kontakte" */
+    fensterText: string;
+    temperatur: number | null;
+    heuteSek: number;
+    /** a wish waits for the script */
+    pending: boolean;
+    failed: boolean;
+    now: number;
+    onModus: (m: BefModus) => void;
+    onLaufzeit: (min: number) => void;
+    onZiel: (ziel: number) => void;
+    onNachtruhe: (an: boolean) => void;
+    onFensterPause: (an: boolean) => void;
+    onClose: () => void;
+}
+
+export function BefeuchterPopup(p: BefeuchterPopupProps): React.JSX.Element {
+    const restart = useAutoClose(p.onClose, 'befeuchter');
+    const schmal = React.useContext(SchmalKontext);
+    const s = p.status;
+    const aus = !s.empfangSteckdose;
+    const empf = (ok: boolean, text: string): React.JSX.Element => (
+        <b style={{ fontWeight: 600, color: ok ? v('st-led') : v('warn-bd') }}>● {text}</b>
+    );
+    const temp = p.temperatur !== null ? `${fmtRh(p.temperatur)} °C · ` : '';
+    let box = statusText(s, p.now);
+    if (s.modus === 'aus' && !aus) {
+        box = `Aus. ${tippenText(p.letzte, s.laufzeitMin)}`;
+    }
+
+    return (
+        <Frame
+            kind="LUFTBEFEUCHTER"
+            title={p.title}
+            label={p.title}
+            onClose={p.onClose}
+            width={640}
+            hint=""
+        >
+            <div
+                onClickCapture={() => restart(POPUP_CLOSE_MS.idle * 6)}
+                style={{ display: 'flex', flexDirection: 'column' }}
+            >
+                <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12, color: v('text-2') }}>
+                    <span>Steckdose {empf(s.empfangSteckdose, s.empfangSteckdose ? 'Empfang' : 'kein Empfang')}</span>
+                    <span>Thermometer {empf(s.empfangSensor, s.empfangSensor ? 'liefert Daten' : 'ohne Daten')}</span>
+                </div>
+                <div
+                    style={{
+                        display: 'grid',
+                        gridTemplateColumns: schmal ? '1fr' : '200px 1fr',
+                        gap: schmal ? 4 : 22,
+                        marginTop: 12,
+                    }}
+                >
+                    <div style={{ textAlign: 'center' }}>
+                        <Ring
+                            rh={s.rh}
+                            ziel={s.ziel}
+                        />
+                        <div style={{ fontSize: 12, color: v('text-2'), marginTop: -4 }}>
+                            {temp}
+                            {heuteText(p.heuteSek)}
+                        </div>
+                    </div>
+                    <div>
+                        <div style={{ display: 'flex', gap: 6 }}>
+                            {(['aus', 'an', 'auto'] as const).map(m => (
+                                <Knopf
+                                    key={m}
+                                    text={m === 'aus' ? 'Aus' : m === 'an' ? 'An' : 'Auto'}
+                                    sel={s.modus === m}
+                                    disabled={aus}
+                                    flex={1}
+                                    onClick={() => p.onModus(m)}
+                                />
+                            ))}
+                        </div>
+                        {s.modus === 'auto' ? (
+                            <>
+                                <Titel>Automatik</Titel>
+                                <Zeile
+                                    titel="Ziel-Feuchte"
+                                    klein={`läuft bis ${s.ziel} %, wieder an unter ${s.ziel - HYSTERESE} %`}
+                                >
+                                    <Knopf
+                                        text="−"
+                                        height={38}
+                                        onClick={() => p.onZiel(stepZiel(s.ziel, -1))}
+                                    />
+                                    <b style={{ minWidth: 48, textAlign: 'center', fontSize: 16 }}>{s.ziel} %</b>
+                                    <Knopf
+                                        text="+"
+                                        height={38}
+                                        onClick={() => p.onZiel(stepZiel(s.ziel, 1))}
+                                    />
+                                </Zeile>
+                                <Zeile
+                                    titel="Nachtruhe 22–7 Uhr"
+                                    klein="dann bleibt er aus (Geräusch)"
+                                >
+                                    <Schalter
+                                        an={p.nachtruhe}
+                                        label="Nachtruhe"
+                                        onClick={() => p.onNachtruhe(!p.nachtruhe)}
+                                    />
+                                </Zeile>
+                                <Zeile
+                                    titel="Fenster offen → Pause"
+                                    klein={p.fensterText}
+                                >
+                                    <Schalter
+                                        an={p.fensterPause}
+                                        label="Pause bei offenem Fenster"
+                                        onClick={() => p.onFensterPause(!p.fensterPause)}
+                                    />
+                                </Zeile>
+                            </>
+                        ) : (
+                            <>
+                                <Titel>Laufzeit bei „An“ und beim Antippen</Titel>
+                                <Zeile
+                                    titel="Dauer"
+                                    klein="15 min bis 8 h"
+                                >
+                                    <Knopf
+                                        text="−"
+                                        height={38}
+                                        onClick={() => p.onLaufzeit(stepLaufzeit(s.laufzeitMin, -1))}
+                                    />
+                                    <b style={{ minWidth: 78, textAlign: 'center', fontSize: 16 }}>
+                                        {s.laufzeitMin ? fmtDauer(s.laufzeitMin) : 'ohne Ende'}
+                                    </b>
+                                    <Knopf
+                                        text="+"
+                                        height={38}
+                                        onClick={() => p.onLaufzeit(stepLaufzeit(s.laufzeitMin, 1))}
+                                    />
+                                </Zeile>
+                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+                                    {SCHNELLWAHL.map(m => (
+                                        <Knopf
+                                            key={m}
+                                            text={m ? fmtDauer(m).replace(':00 h', ' h') : 'ohne Ende'}
+                                            sel={s.laufzeitMin === m}
+                                            height={40}
+                                            onClick={() => p.onLaufzeit(m)}
+                                        />
+                                    ))}
+                                </div>
+                            </>
+                        )}
+                        <div
+                            style={{
+                                marginTop: 14,
+                                padding: '10px 12px',
+                                borderRadius: 12,
+                                background: v('sw-off-bg'),
+                                fontSize: 13.5,
+                                lineHeight: 1.4,
+                                minHeight: 40,
+                                color: p.failed ? v('warn-fg') : v('text'),
+                            }}
+                        >
+                            {p.failed ? 'Das Skript hat nicht geantwortet – bitte nochmal versuchen.' : box}
+                            {p.pending ? ' …' : ''}
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </Frame>
+    );
+}

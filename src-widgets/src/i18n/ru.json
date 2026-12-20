@@ -255,5 +255,13 @@
     "garten_base_tip": "Папка скрипта «gartenlicht» (laufzeiten, gruppen, <key>.hand …)",
     "garten_name": "Имя",
     "garten_lamps": "Лампы (JSON)",
-    "garten_lamps_tip": "Список до восьми ламп: key, name, oid, form (lampe или kugel)"
+    "garten_lamps_tip": "Список до восьми ламп: key, name, oid, form (lampe или kugel)",
+    "bef_label": "Увлажнитель",
+    "bef_base": "Папка точек данных",
+    "bef_base_tip": "Папка скрипта «luftbefeuchter» (modus, laufzeitMin, ziel, tippen …)",
+    "bef_name": "Имя",
+    "bef_oid_humidity": "Влажность",
+    "bef_oid_temperature": "Температура (необязательно)",
+    "bef_windows": "Текст паузы по окнам",
+    "bef_windows_tip": "например, какие окна приостанавливают авто-режим (контакты задаются в скрипте)"
 }

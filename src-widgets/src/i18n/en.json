@@ -255,5 +255,13 @@
     "garten_base_tip": "Folder of the script \"gartenlicht\" (laufzeiten, gruppen, <key>.hand …)",
     "garten_name": "Name",
     "garten_lamps": "Lamps (JSON)",
-    "garten_lamps_tip": "List of at most eight lamps: key (as in the script), name, oid (switch data point), form (lampe or kugel)"
+    "garten_lamps_tip": "List of at most eight lamps: key (as in the script), name, oid (switch data point), form (lampe or kugel)",
+    "bef_label": "Humidifier",
+    "bef_base": "Data point folder",
+    "bef_base_tip": "Folder of the script \"luftbefeuchter\" (modus, laufzeitMin, ziel, tippen …)",
+    "bef_name": "Name",
+    "bef_oid_humidity": "Humidity",
+    "bef_oid_temperature": "Temperature (optional)",
+    "bef_windows": "Text window pause",
+    "bef_windows_tip": "e.g. which windows pause the auto mode (the contacts are set in the script)"
 }

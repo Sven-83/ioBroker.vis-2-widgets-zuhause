@@ -40,6 +40,7 @@ export default {
                 './ZuhauseWaschmaschine': './src/widgets/ZuhauseWaschmaschine',
                 './ZuhauseTablets': './src/widgets/ZuhauseTablets',
                 './ZuhauseGartenlicht': './src/widgets/ZuhauseGartenlicht',
+                './ZuhauseBefeuchter': './src/widgets/ZuhauseBefeuchter',
                 './translations': './src/translations',
             },
             remotes: {},

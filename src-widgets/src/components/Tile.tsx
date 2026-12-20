@@ -55,6 +55,8 @@ export interface TileProps {
     levelClass?: string;
     /** name for screen readers, when it differs from the visible label */
     ariaLabel?: string;
+    /** small second line under the label (e.g. humidity) */
+    sub?: string;
     /** leaves out an empty label, so the icon sits in the middle */
     hideEmptyLabel?: boolean;
     /** drawn on top of the tile, e.g. a timer ring */
@@ -196,6 +198,24 @@ export function Tile(p: TileProps): React.JSX.Element {
                     }}
                 >
                     {p.label}
+                </span>
+            ) : null}
+            {p.sub ? (
+                <span
+                    style={{
+                        position: 'relative',
+                        marginTop: -4,
+                        maxWidth: TILE_BASE - 8,
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        fontSize: 10.5,
+                        fontWeight: 500,
+                        opacity: 0.8,
+                        lineHeight: 1.1,
+                    }}
+                >
+                    {p.sub}
                 </span>
             ) : null}
 

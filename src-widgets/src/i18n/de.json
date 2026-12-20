@@ -255,5 +255,13 @@
     "garten_base_tip": "Ordner des Skripts „gartenlicht“ (laufzeiten, gruppen, <key>.hand …)",
     "garten_name": "Name",
     "garten_lamps": "Lampen (JSON)",
-    "garten_lamps_tip": "Liste mit höchstens acht Lampen: key (wie im Skript), name, oid (Schalt-Datenpunkt), form (lampe oder kugel)"
+    "garten_lamps_tip": "Liste mit höchstens acht Lampen: key (wie im Skript), name, oid (Schalt-Datenpunkt), form (lampe oder kugel)",
+    "bef_label": "Befeuchter",
+    "bef_base": "Datenpunkt-Ordner",
+    "bef_base_tip": "Ordner des Skripts „luftbefeuchter“ (modus, laufzeitMin, ziel, tippen …)",
+    "bef_name": "Name",
+    "bef_oid_humidity": "Luftfeuchte",
+    "bef_oid_temperature": "Temperatur (optional)",
+    "bef_windows": "Text Fenster-Pause",
+    "bef_windows_tip": "z. B. welche Fenster die Auto-Pause auslösen (die Kontakte stehen im Skript)"
 }
