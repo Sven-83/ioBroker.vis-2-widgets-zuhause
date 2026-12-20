@@ -26,6 +26,7 @@ import {
     roomName,
     roomRows,
     securityGroups,
+    securityText,
     tapAction,
     type PanelFunction,
     type PlanDevice,
@@ -277,7 +278,6 @@ export default class ZuhauseEtagenPanel extends (window.visRxWidget as typeof Vi
                 }}
             >
                 <span
-                    className="zh-a-blink"
                     style={{
                         width: 22,
                         height: 22,
@@ -561,17 +561,22 @@ export default class ZuhauseEtagenPanel extends (window.visRxWidget as typeof Vi
         const contacts = groups.find(g => g.key === 'kontakte');
         const armed = d.oidAlarm ? isOn(val(d.oidAlarm)) : undefined;
         const openNames = (contacts?.active || []).map(x => x.name || roomName(x.raum, this.state.zhRooms));
-        const diagLines: string[] = [];
+        const noSignal: string[] = [];
+        const weak: string[] = [];
         for (const x of devices) {
             const g = diagnosis(x, val);
             const n = x.name || roomName(x.raum, this.state.zhRooms);
             if (g.noReception) {
-                diagLines.push(`Kein Empfang: ${n}`);
+                noSignal.push(n);
             }
             if (g.lowBattery) {
-                diagLines.push(`Batterie schwach: ${n}`);
+                weak.push(n);
             }
         }
+        const diagLines = [
+            ...(noSignal.length ? [`Kein Empfang: ${noSignal.join(', ')}`] : []),
+            ...(weak.length ? [`Batterie schwach: ${weak.join(', ')}`] : []),
+        ];
         const parts: React.JSX.Element[] = [];
         if (armed !== undefined) {
             parts.push(
@@ -618,17 +623,10 @@ export default class ZuhauseEtagenPanel extends (window.visRxWidget as typeof Vi
                 {groups.map(g =>
                     ZuhauseEtagenPanel.row(
                         g.key,
-                        g.active.length ? 'bad' : 'good',
+                        // a silent sensor proves nothing, so the group is never green then
+                        g.active.length ? 'bad' : g.silent.length ? 'off' : 'good',
                         g.label,
-                        g.key === 'kontakte'
-                            ? g.active.length
-                                ? `${g.active.length} offen`
-                                : 'alle zu'
-                            : g.active.length
-                              ? g.key === 'bewegung'
-                                  ? `${g.active.length} aktiv`
-                                  : 'AUSGELÖST'
-                              : 'ok',
+                        securityText(g),
                     ),
                 )}
             </div>,
@@ -645,9 +643,7 @@ export default class ZuhauseEtagenPanel extends (window.visRxWidget as typeof Vi
         }
         if (diagLines.length) {
             parts.push(
-                <React.Fragment key="wartung">
-                    {ZuhauseEtagenPanel.maintenance(`Wartung: ${diagLines.join(' · ')}`)}
-                </React.Fragment>,
+                <React.Fragment key="wartung">{ZuhauseEtagenPanel.maintenance(diagLines.join(' · '))}</React.Fragment>,
             );
         }
         return parts;

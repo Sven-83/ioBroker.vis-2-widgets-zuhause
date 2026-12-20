@@ -27,6 +27,8 @@ import {
     roomName,
     roomRows,
     securityGroups,
+    securityText,
+    isSilent,
     tapAction,
     zoneOf,
     type PlanDevice,
@@ -302,6 +304,36 @@ describe('side panel', () => {
                 ['rauch', 1, 0],
             ],
         );
+    });
+});
+
+describe('sensor without reception', () => {
+    const fenster = dev({ typ: 'fenster', oid: 'f', oidEmpfang: 'e' });
+    it('closed but silent: grey with its own icon, never green', () => {
+        const val = values({ f: false, e: false });
+        assert.equal(isSilent(fenster, val), true);
+        assert.equal(pinState(fenster, val, 'de').look, 'off');
+        assert.equal(pinState(fenster, val, 'de').icon, 'fenster');
+        assert.equal(pinState(fenster, values({ f: false, e: true }), 'de').look, 'ok');
+    });
+    it('the last warning or alarm stays visible', () => {
+        assert.equal(pinState(fenster, values({ f: true, e: false }), 'de').look, 'warn');
+        const rauch = dev({ typ: 'rauchmelder', oid: '', oidRauch: 'r', oidEmpfang: 'e' });
+        assert.equal(pinState(rauch, values({ r: true, e: false }), 'de').alarmText, 'RAUCH');
+        const still = pinState(rauch, values({ r: false, e: false }), 'de');
+        assert.deepEqual([still.look, still.animate, still.led], ['off', false, false]);
+    });
+    it('only sensors, a lamp keeps its state', () => {
+        const lampe = dev({ typ: 'lampe', oid: 'f', oidEmpfang: 'e' });
+        assert.equal(isSilent(lampe, values({ f: false, e: false })), false);
+    });
+    it('text of the groups', () => {
+        const ds = [1, 2, 3].map(i => dev({ typ: 'fenster', oid: `f${i}`, oidEmpfang: `e${i}` }));
+        const text = (v: Record<string, unknown>): string => securityText(securityGroups(ds, values(v))[0]);
+        assert.equal(text({ e1: true }), 'alle zu');
+        assert.equal(text({ e1: false }), '1 meldet sich nicht');
+        assert.equal(text({ e1: false, e2: false }), '2 melden sich nicht');
+        assert.equal(text({ f3: true, e1: false }), '1 offen · 1 meldet sich nicht');
     });
 });
 

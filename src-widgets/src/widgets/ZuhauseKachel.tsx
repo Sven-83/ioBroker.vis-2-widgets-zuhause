@@ -703,7 +703,13 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         const on = this.on;
         const warnBei = !!d.warnBei;
         const alarm = !!d.oidAlarm && isOn(this.val(d.oidAlarm));
-        const look = tileLook(typ, on, warnBei);
+        const silent =
+            hasDiag(d.geraeteklasse || 'geraet', 'empfang') &&
+            !!d.oidEmpfang &&
+            noReception(this.val(d.oidEmpfang), Number(d.empfangGrenze) || 0);
+        const reported = tileLook(typ, on, warnBei);
+        // without reception "all fine" proves nothing: grey instead of green, warnings stay
+        const look = silent && reported === 'status-on' ? 'status-off' : reported;
         const warn = isWarning(typ, on, warnBei);
         const levelClass = motionClass(d.animationStufe, d.nachtAus, new Date(this.state.zhNow));
         const motion = motionAllowed(levelClass) && d.animation !== 'keine';
@@ -738,11 +744,7 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                             lock={lock}
                             lockPulse={lock === false && motion}
                             dots={dots}
-                            noReception={
-                                hasDiag(klasse, 'empfang') &&
-                                !!d.oidEmpfang &&
-                                noReception(this.val(d.oidEmpfang), Number(d.empfangGrenze) || 0)
-                            }
+                            noReception={silent}
                             lowBattery={
                                 hasDiag(klasse, 'batterie') &&
                                 !!d.oidBatterie &&

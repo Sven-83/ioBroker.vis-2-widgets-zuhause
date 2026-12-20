@@ -78,7 +78,6 @@ const LOCK = 'M5 11h14v11H5z M8 11V8a4 4 0 0 1 8 0v3h-2V8a2 2 0 0 0-4 0v3z';
 export function DiagBadge({ d, right, title }: { d: string; right: number; title: string }): React.JSX.Element {
     return (
         <span
-            className="zh-a-blink"
             title={title}
             style={{
                 position: 'absolute',

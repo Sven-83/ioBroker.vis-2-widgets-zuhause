@@ -72,7 +72,6 @@ const BATTERY_LOW = 'M3 7h15v10H3z M18 10h2.5v4H18 M6 10v4';
 function Badge({ d, side }: { d: string; side: 'right' | 'left' }): React.JSX.Element {
     return (
         <span
-            className="zh-a-blink"
             style={{
                 position: 'absolute',
                 [side]: -9,

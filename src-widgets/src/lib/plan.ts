@@ -321,7 +321,21 @@ const TYPE_ICON: Record<DeviceType, { on: string; off: string }> = {
     geraet: { on: 'energie', off: 'energie' },
 };
 
+/** Sensors that only report: without reception their last "all fine" value proves nothing */
+const SENSOR_TYPES = new Set<DeviceType>(['fenster', 'tuer', 'tor', 'glasbruch', 'rauchmelder', 'bewegung', 'wasser']);
+
+/** A sensor without reception whose last value was harmless: its state is unknown, never "ok" */
+export function isSilent(d: PlanDevice, val: ValueOf): boolean {
+    return SENSOR_TYPES.has(d.typ) && diagnosis(d, val).noReception && !deviceOn(d, val);
+}
+
+/** State of a pin; a silent sensor is grey and still (plus the reception badge), the last warning or alarm stays visible */
 export function pinState(d: PlanDevice, val: ValueOf, lang: string): PinState {
+    const state = reportedState(d, val, lang);
+    return isSilent(d, val) && !state.alarmText ? { ...state, look: 'off', animate: false, led: false } : state;
+}
+
+function reportedState(d: PlanDevice, val: ValueOf, lang: string): PinState {
     const on = deviceOn(d, val);
     const icon = d.icon && d.typ === 'geraet' ? d.icon : TYPE_ICON[d.typ][on ? 'on' : 'off'];
     switch (d.typ) {
@@ -721,6 +735,8 @@ export interface SecurityGroup {
     label: string;
     total: number;
     active: PlanDevice[];
+    /** without reception, last value harmless: state unknown */
+    silent: PlanDevice[];
 }
 
 /** Security summary: windows & doors / smoke / glass / motion / siren / water */
@@ -736,7 +752,30 @@ export function securityGroups(devices: PlanDevice[], val: ValueOf): SecurityGro
     return defs
         .map(def => {
             const all = devices.filter(d => def.types.includes(d.typ));
-            return { key: def.key, label: def.label, total: all.length, active: all.filter(d => deviceOn(d, val)) };
+            return {
+                key: def.key,
+                label: def.label,
+                total: all.length,
+                active: all.filter(d => deviceOn(d, val)),
+                silent: all.filter(d => isSilent(d, val)),
+            };
         })
         .filter(g => g.total > 0);
+}
+
+/** Text of a security group: "alle zu", "1 offen", "1 meldet sich nicht", "1 offen · 2 melden sich nicht" */
+export function securityText(g: SecurityGroup): string {
+    const silent = g.silent.length
+        ? `${g.silent.length} ${g.silent.length === 1 ? 'meldet' : 'melden'} sich nicht`
+        : '';
+    if (!g.active.length) {
+        return silent || (g.key === 'kontakte' ? 'alle zu' : 'ok');
+    }
+    const active =
+        g.key === 'kontakte'
+            ? `${g.active.length} offen`
+            : g.key === 'bewegung'
+              ? `${g.active.length} aktiv`
+              : 'AUSGELÖST';
+    return silent ? `${active} · ${silent}` : active;
 }
