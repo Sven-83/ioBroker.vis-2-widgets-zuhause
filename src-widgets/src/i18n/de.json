@@ -263,5 +263,9 @@
     "bef_oid_humidity": "Luftfeuchte",
     "bef_oid_temperature": "Temperatur (optional)",
     "bef_windows": "Text Fenster-Pause",
-    "bef_windows_tip": "z. B. welche Fenster die Auto-Pause auslösen (die Kontakte stehen im Skript)"
+    "bef_windows_tip": "z. B. welche Fenster die Auto-Pause auslösen (die Kontakte stehen im Skript)",
+    "urlaub_label": "Urlaub",
+    "urlaub_base": "Datenpunkt-Ordner",
+    "urlaub_base_tip": "Ordner des Skripts „urlaub“ (status, start, rueckkehr, ein …)",
+    "urlaub_name": "Name"
 }

@@ -263,5 +263,9 @@
     "bef_oid_humidity": "Humidity",
     "bef_oid_temperature": "Temperature (optional)",
     "bef_windows": "Text window pause",
-    "bef_windows_tip": "e.g. which windows pause the auto mode (the contacts are set in the script)"
+    "bef_windows_tip": "e.g. which windows pause the auto mode (the contacts are set in the script)",
+    "urlaub_label": "Vacation",
+    "urlaub_base": "Data point folder",
+    "urlaub_base_tip": "Folder of the script \"urlaub\" (status, start, rueckkehr, ein …)",
+    "urlaub_name": "Name"
 }

@@ -41,6 +41,7 @@ export default {
                 './ZuhauseTablets': './src/widgets/ZuhauseTablets',
                 './ZuhauseGartenlicht': './src/widgets/ZuhauseGartenlicht',
                 './ZuhauseBefeuchter': './src/widgets/ZuhauseBefeuchter',
+                './ZuhauseUrlaub': './src/widgets/ZuhauseUrlaub',
                 './translations': './src/translations',
             },
             remotes: {},
