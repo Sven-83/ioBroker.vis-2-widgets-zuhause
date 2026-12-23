@@ -296,12 +296,13 @@ export default class ZuhauseUrlaub extends (window.visRxWidget as typeof VisRxWi
                             sub={zeile}
                             overlay={
                                 <>
-                                    <span style={{ position: 'absolute', left: 3, top: 0 }}>
+                                    <span style={{ position: 'absolute', left: 11.5, top: 10 }}>
                                         <Schneekugel
                                             phase={phase}
                                             sommer={istSommer(new Date(now))}
                                             schuetteln={this.state.zhStart}
                                             flaeche={an ? v('sw-on') : v('sw-off-bg')}
+                                            width={63}
                                         />
                                     </span>
                                     {/* same height as the label of the other tiles */}

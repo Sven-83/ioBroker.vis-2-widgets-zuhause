@@ -1338,9 +1338,7 @@ export default class ZuhauseHeizung extends (window.visRxWidget as typeof VisRxW
                         </div>
                     </>
                 ) : (
-                    <div className="hz-info">
-                        Die Absenkung läuft, bis du sie beendest (hier oder „Urlaub aus“ in Telegram).
-                    </div>
+                    <div className="hz-info">Die Absenkung läuft, bis du sie beendest.</div>
                 )}
                 {aktiv ? (
                     <>
