@@ -435,3 +435,12 @@ export function notesLine(hinweise: { k?: string; v?: string }[], maxItems: numb
     }
     return `${items.slice(0, maxItems).join(' · ')} · +${items.length - maxItems} weitere`;
 }
+
+/**
+ * Notice of a tile: the text of the data point, empty for anything that is not a text.
+ *
+ * @param value - Value of the data point
+ */
+export function hinweisText(value: unknown): string {
+    return typeof value === 'string' ? value.trim() : '';
+}

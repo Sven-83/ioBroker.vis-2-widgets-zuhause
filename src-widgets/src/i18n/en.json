@@ -43,6 +43,8 @@
     "icon_value": "Icon at every value",
     "oid_alarm": "Alarm triggered",
     "oid_alarm_tip": "true = tile flashes red (e.g. 0_userdata.0.vis.sicherheit.alarmAusgeloest)",
+    "oid_notice": "Notice (text)",
+    "oid_notice_tip": "Shows a short text instead of the label while the data point is not empty",
     "alarm_text": "Text when triggered",
     "badge_lock": "Lock badge",
     "badge_lock_tip": "true = locked (green), false = open (red)",

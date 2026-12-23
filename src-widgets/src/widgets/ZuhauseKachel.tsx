@@ -29,6 +29,7 @@ import {
     isOn,
     isStale,
     matchesValue,
+    hinweisText,
     isWarning,
     str,
     lowBattery,
@@ -48,6 +49,7 @@ const ID_FIELDS = [
     'oid',
     'oidSchreiben',
     'oidAlarm',
+    'oidHinweis',
     'badgeSchloss',
     'badgeCo2',
     'badgeLicht',
@@ -88,6 +90,7 @@ interface KachelRxData {
     pinTitel: string;
     oidAlarm: string;
     alarmText: string;
+    oidHinweis: string;
     popupView: string;
     popupTitel: string;
     popupBreite: number;
@@ -274,6 +277,7 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                     fields: [
                         { name: 'oidAlarm', type: 'id', label: 'oid_alarm', tooltip: 'oid_alarm_tip' },
                         { name: 'alarmText', type: 'text', label: 'alarm_text', default: 'ALARM' },
+                        { name: 'oidHinweis', type: 'id', label: 'oid_notice', tooltip: 'oid_notice_tip' },
                     ],
                 },
                 {
@@ -727,6 +731,7 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         }
         const lock = d.badgeSchloss ? isOn(this.val(d.badgeSchloss)) : undefined;
         const ts = this.raw(d.oid, 'ts') as number | undefined;
+        const hinweis = hinweisText(d.oidHinweis ? this.val(d.oidHinweis) : undefined);
 
         return (
             <Scaled base={TILE_BASE}>
@@ -745,6 +750,7 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                             lockPulse={lock === false && motion}
                             dots={dots}
                             noReception={silent}
+                            notice={hinweis}
                             lowBattery={
                                 hasDiag(klasse, 'batterie') &&
                                 !!d.oidBatterie &&

@@ -10,6 +10,7 @@ import {
     hasDiag,
     headDate,
     headTime,
+    hinweisText,
     isActive,
     isOn,
     matchesValue,
@@ -300,5 +301,14 @@ describe('icons', () => {
         assert.ok(!PICKER_ICONS.includes('power-badge'));
         // jalousie is its own "on" variant and must stay
         assert.ok(PICKER_ICONS.includes('jalousie'));
+    });
+});
+
+describe('hinweisText', () => {
+    it('shows only a text that is not empty', () => {
+        assert.equal(hinweisText(' Flur aus '), 'Flur aus');
+        for (const value of ['', '  ', undefined, null, false, 0]) {
+            assert.equal(hinweisText(value), '');
+        }
     });
 });

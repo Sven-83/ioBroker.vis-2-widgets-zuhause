@@ -43,6 +43,8 @@
     "icon_value": "Icon an jedem Wert",
     "oid_alarm": "Alarm ausgelöst",
     "oid_alarm_tip": "true = Kachel blinkt rot (z. B. 0_userdata.0.vis.sicherheit.alarmAusgeloest)",
+    "oid_notice": "Hinweis (Text)",
+    "oid_notice_tip": "Zeigt einen kurzen Text anstelle der Beschriftung, solange der Datenpunkt nicht leer ist",
     "alarm_text": "Text bei Alarm",
     "badge_lock": "Schloss-Badge",
     "badge_lock_tip": "true = abgeschlossen (grün), false = offen (rot)",

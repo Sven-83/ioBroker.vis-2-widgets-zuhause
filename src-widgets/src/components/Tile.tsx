@@ -39,6 +39,8 @@ export interface TileProps {
     /** diagnosis badges bottom right */
     noReception?: boolean;
     lowBattery?: boolean;
+    /** short notice on red instead of the label, e.g. a camera that is off; empty = none */
+    notice?: string;
     /** a command waits for ack */
     pending?: boolean;
     /** no ack within the timeout: red frame */
@@ -139,7 +141,7 @@ export function Tile(p: TileProps): React.JSX.Element {
         <div
             role={p.clickable ? 'button' : undefined}
             tabIndex={p.clickable ? 0 : undefined}
-            aria-label={p.ariaLabel || p.label}
+            aria-label={(p.ariaLabel || p.label) + (p.notice ? `, ${p.notice}` : '')}
             title={p.title}
             className={['zh-tile', p.warnPulse ? 'zh-a-warn' : '', p.levelClass || ''].join(' ')}
             onPointerDown={p.onPointerDown}
@@ -185,7 +187,26 @@ export function Tile(p: TileProps): React.JSX.Element {
             ) : null}
             {p.overlay}
             <span style={{ position: 'relative', display: 'flex' }}>{p.icon}</span>
-            {p.label || !p.hideEmptyLabel ? (
+            {p.notice && !p.alarm ? (
+                <span
+                    style={{
+                        position: 'relative',
+                        maxWidth: TILE_BASE - 6,
+                        boxSizing: 'border-box',
+                        padding: '1px 4px',
+                        borderRadius: 6,
+                        background: '#b3262b',
+                        color: '#fff',
+                        overflow: 'hidden',
+                        textOverflow: 'ellipsis',
+                        whiteSpace: 'nowrap',
+                        fontSize: p.notice.length > 11 ? 10.5 : 12,
+                        lineHeight: 1.1,
+                    }}
+                >
+                    {p.notice}
+                </span>
+            ) : p.label || !p.hideEmptyLabel ? (
                 <span
                     style={{
                         position: 'relative',
