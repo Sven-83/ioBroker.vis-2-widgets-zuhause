@@ -74,6 +74,11 @@ export const PIN_DEFAULTS = {
     oidMeldung: '0_userdata.0.vis.sicherheit.meldung',
 } as const;
 
+/** In the phone app the device confirms (Face ID, code) instead of the PIN; its login service sets this flag */
+export function ohnePin(): boolean {
+    return (window as { zuhauseOhnePin?: boolean }).zuhauseOhnePin === true;
+}
+
 /** Asks a ZuhausePin widget to open; false = no PIN widget on the page */
 export function requestPin(req: PinRequest): boolean {
     const ev = new CustomEvent<PinRequest>(PIN_EVENT, { detail: req, cancelable: true });

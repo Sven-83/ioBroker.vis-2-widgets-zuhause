@@ -21,6 +21,7 @@ import {
     type UrlaubPhase,
 } from '../lib/urlaub';
 import { v } from '../lib/theme';
+import { ohnePin } from '../lib/vis';
 import { Frame, useAutoClose } from './ControlPopups';
 import { useSchmal } from './Schmal';
 
@@ -631,7 +632,7 @@ export function UrlaubPopup(p: UrlaubPopupProps): React.JSX.Element {
                         ) : null}
                         {!aus ? (
                             <Knopf
-                                text={an ? 'Wir sind zurück (PIN)' : 'Absagen (PIN)'}
+                                text={(an ? 'Wir sind zurück' : 'Absagen') + (ohnePin() ? '' : ' (PIN)')}
                                 art={an && !geaendert ? 'gelb' : 'grau'}
                                 disabled={p.pending}
                                 onClick={p.onBeenden}

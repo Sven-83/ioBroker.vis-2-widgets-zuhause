@@ -129,8 +129,20 @@ export function Frame({
     const schmal = useSchmal();
     const r = schmal ? schmalRahmen(schmal, [window.innerWidth, window.innerHeight]) : null;
     useFensterMeldung(!!r);
+    // the tap that opened the popup still sends its click, which would hit whatever is now under the finger:
+    // only clicks that started inside the popup count (detail 0 = keyboard)
+    const begonnen = React.useRef(false);
     return createPortal(
         <div
+            onPointerDownCapture={() => {
+                begonnen.current = true;
+            }}
+            onClickCapture={e => {
+                if (e.detail > 0 && !begonnen.current) {
+                    e.preventDefault();
+                    e.stopPropagation();
+                }
+            }}
             onPointerDown={e => backdropCloses && e.target === e.currentTarget && onClose()}
             style={{
                 position: 'fixed',
