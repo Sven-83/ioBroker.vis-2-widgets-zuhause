@@ -6,6 +6,7 @@
  * While dimmed the endless animations of the page rest, that saves battery.
  * Touches inside frames of the same origin (climate, camera) count too; nothing happens while a video or a
  * live image plays there.
+ * Because it sits on the outermost page, it also shows the fire alarm over everything (FeuerMeldung).
  */
 import React from 'react';
 import { createPortal } from 'react-dom';
@@ -13,6 +14,7 @@ import { createPortal } from 'react-dom';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
+import { FeuerMeldung } from '../components/FeuerMeldung';
 import {
     bewegungWeckt,
     DEFAULT_LIMIT_S,
@@ -77,6 +79,8 @@ export default class ZuhauseRuecksprung extends (window.visRxWidget as typeof Vi
     private ebenen: { id: string; schliessen?: () => void }[] = [];
     private letzteBewegung = 0;
     private gedimmt = false;
+    /** fire alarm window is up: stay bright, stay on the page */
+    private feuer = false;
     private gedimmtSeit = 0;
     /** the brightness was really lowered (Fully interface present), so waking has to raise it again */
     private dimmWirkt = false;
@@ -401,6 +405,14 @@ export default class ZuhauseRuecksprung extends (window.visRxWidget as typeof Vi
         }
     }
 
+    private onFeuer = (laut: boolean): void => {
+        this.feuer = laut;
+        this.letzteAktivitaet = Date.now();
+        if (laut) {
+            this.aufwecken(true);
+        }
+    };
+
     private ruhen(): void {
         this.ruheZuletzt = Date.now();
         this.ruhe.anhalten();
@@ -439,7 +451,7 @@ export default class ZuhauseRuecksprung extends (window.visRxWidget as typeof Vi
             this.beobachte(w);
         }
         const cfg = { zeitMs: this.zeitMs(), limitMs: this.limitMs() };
-        const medien = this.medienLaufen(wins);
+        const medien = this.feuer || this.medienLaufen(wins);
         if (medien) {
             // after the video or live image the full idle time starts again
             this.letzteAktivitaet = Date.now();
@@ -479,27 +491,37 @@ export default class ZuhauseRuecksprung extends (window.visRxWidget as typeof Vi
         }
     }
 
+    /** over everything, also over the frames: the first touch on the dark screen only wakes it */
+    // eslint-disable-next-line class-methods-use-this
+    private sperrschicht(): React.ReactPortal {
+        return createPortal(
+            <div
+                aria-hidden="true"
+                style={{
+                    position: 'fixed',
+                    inset: 0,
+                    zIndex: 2147483000,
+                    background: 'transparent',
+                    touchAction: 'none',
+                }}
+                onClick={e => e.stopPropagation()}
+                onContextMenu={e => e.preventDefault()}
+            />,
+            document.body,
+        );
+    }
+
     renderWidgetBody(props: RxRenderWidgetProps): React.JSX.Element {
         super.renderWidgetBody(props);
         if (!this.props.editMode) {
-            if (!this.state.zhSperre) {
-                return <></>;
-            }
-            // over everything, also over the frames: the first touch on the dark screen only wakes it
-            return createPortal(
-                <div
-                    aria-hidden="true"
-                    style={{
-                        position: 'fixed',
-                        inset: 0,
-                        zIndex: 2147483000,
-                        background: 'transparent',
-                        touchAction: 'none',
-                    }}
-                    onClick={e => e.stopPropagation()}
-                    onContextMenu={e => e.preventDefault()}
-                />,
-                document.body,
+            return (
+                <>
+                    <FeuerMeldung
+                        socket={this.props.context.socket}
+                        onLaut={this.onFeuer}
+                    />
+                    {this.state.zhSperre ? this.sperrschicht() : null}
+                </>
             );
         }
         return (
