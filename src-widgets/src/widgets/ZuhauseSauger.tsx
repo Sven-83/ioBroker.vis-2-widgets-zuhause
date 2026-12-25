@@ -593,6 +593,18 @@ export default class ZuhauseSauger extends (window.visRxWidget as typeof VisRxWi
         }
     }
 
+    /** The finger scrolled the page across the slider: forget the value the first touch set, nothing is sent */
+    private wasserVerwerfen = (): void => {
+        for (const [id, timer] of this.debounce) {
+            if (id.endsWith('.WetnessLevel')) {
+                clearTimeout(timer);
+                this.debounce.delete(id);
+            }
+        }
+        delete this.pend.wasser;
+        this.setState(st => ({ zsTick: st.zsTick + 1 }));
+    };
+
     private enqueue(id: string, value: number | string, keys: (keyof Einstellung)[]): void {
         this.queue = this.queue.then(async () => {
             if (!this.alive) {
@@ -834,6 +846,7 @@ export default class ZuhauseSauger extends (window.visRxWidget as typeof VisRxWi
                     aria-label="Wasserintensität"
                     style={{ top: top - 22 }}
                     onChange={ev => this.aendern(ids, () => ({ wasser: Number(ev.target.value) }), 700)}
+                    onPointerCancel={this.wasserVerwerfen}
                 />
             </div>
         );
