@@ -363,10 +363,12 @@ export function SystemPopup(p: {
                         <div
                             ref={listRef}
                             onScroll={touch}
+                            onTouchStart={touch}
                             style={{
-                                height: 'min(330px, calc(100vh - 330px))',
+                                height: schmal ? 'auto' : 'min(330px, calc(100vh - 330px))',
                                 minHeight: 140,
-                                overflowY: 'auto',
+                                // folded phone: the popup itself scrolls, no list inside a scrolling window
+                                overflowY: schmal ? 'visible' : 'auto',
                                 overscrollBehavior: 'contain', // no pull-to-refresh of the page when scrolling up
                                 scrollbarWidth: 'thin',
                                 scrollbarColor: '#44444a transparent',
@@ -420,12 +422,14 @@ export function SystemPopup(p: {
                             {!grp.length && !ohne.length ? <Gruppentitel text="Nichts in dieser Auswahl." /> : null}
                         </div>
                     </div>
-                    <div style={{ display: 'flex', paddingTop: 22 }}>
-                        <ScrollPfeile
-                            target={listRef}
-                            onUse={touch}
-                        />
-                    </div>
+                    {schmal ? null : (
+                        <div style={{ display: 'flex', paddingTop: 22 }}>
+                            <ScrollPfeile
+                                target={listRef}
+                                onUse={touch}
+                            />
+                        </div>
+                    )}
                 </div>
 
                 <div

@@ -21,7 +21,7 @@ import {
 import { POPUP_CLOSE_MS } from '../lib/plan';
 import { v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
-import { SchmalKontext } from './Schmal';
+import { useSchmal } from './Schmal';
 
 /** ring colour: water / humidity (Sven 20.12.: the ring stays blue, nothing else) */
 const WASSER = '#6cc4ee';
@@ -307,7 +307,8 @@ export interface BefeuchterPopupProps {
 
 export function BefeuchterPopup(p: BefeuchterPopupProps): React.JSX.Element {
     const restart = useAutoClose(p.onClose, 'befeuchter');
-    const schmal = React.useContext(SchmalKontext);
+    // not SchmalKontext: the frame that provides it is rendered in here, below this component
+    const schmal = !!useSchmal();
     const s = p.status;
     const aus = !s.empfangSteckdose;
     const empf = (ok: boolean, text: string): React.JSX.Element => (

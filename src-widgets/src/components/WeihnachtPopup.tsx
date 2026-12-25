@@ -351,10 +351,12 @@ export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
                     key={c.key}
                     style={{
                         display: 'grid',
-                        gridTemplateColumns: c.saison !== undefined ? '44px 1fr auto 104px' : '44px 1fr 104px',
+                        gridTemplateColumns:
+                            c.saison !== undefined && !schmal ? '44px 1fr auto 104px' : '44px 1fr 104px',
                         gap: 10,
                         alignItems: 'center',
-                        height: 44,
+                        // folded phone: the season switch gets its own line below the circuit
+                        ...(schmal ? { minHeight: 44 } : { height: 44 }),
                     }}
                 >
                     <button
@@ -415,6 +417,7 @@ export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
                                 p.onSaison(c.idx, !c.saison);
                             }}
                             style={{
+                                ...(schmal ? { gridColumn: '2 / -1', gridRow: 2 } : null),
                                 display: 'flex',
                                 alignItems: 'center',
                                 gap: 7,
@@ -505,7 +508,7 @@ export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
                 style={{
                     flex: 1,
                     minWidth: 0,
-                    height: 140,
+                    height: schmal ? 128 : 140,
                     overflowY: 'auto',
                     overscrollBehavior: 'contain',
                     scrollbarWidth: 'thin',
@@ -611,10 +614,12 @@ export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
                 </button>
             </div>
 
-            <ScrollPfeile
-                target={listRef}
-                onUse={touch}
-            />
+            {schmal ? null : (
+                <ScrollPfeile
+                    target={listRef}
+                    onUse={touch}
+                />
+            )}
         </div>
     );
 
@@ -917,7 +922,7 @@ export function WeihnachtPopup(p: WeihnachtPopupProps): React.JSX.Element {
                         ))}
                     </span>
                 </div>
-                <div style={{ position: 'relative', height: 221 }}>
+                <div style={{ position: 'relative', height: schmal && !edit ? 206 : 221 }}>
                     {resting && !edit ? (
                         <span
                             className="zh-wn-in"
