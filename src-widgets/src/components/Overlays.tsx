@@ -112,6 +112,7 @@ export interface PinPadProps {
 /** Number pad with 64 px keys and dots; never stores the PIN anywhere but in its own state */
 export function PinPad(p: PinPadProps): React.JSX.Element {
     const [entry, setEntry] = React.useState('');
+    useEbene('pin', p.onClose);
     const press = (key: string): void => {
         const next = pinKey(entry, key, p.digits);
         if (next.complete) {
