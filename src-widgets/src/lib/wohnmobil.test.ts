@@ -1,7 +1,18 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { camperIds, camperView, parseSensors, restText, STALE_MS, type CamperView } from './wohnmobil';
+import {
+    camperIds,
+    camperView,
+    COMMAND_MS,
+    commandStep,
+    errorText,
+    modeFrage,
+    parseSensors,
+    restText,
+    STALE_MS,
+    type CamperView,
+} from './wohnmobil';
 
 const NOW = new Date(2026, 11, 27, 21, 5).getTime();
 const BASE: Record<string, unknown> = {
@@ -65,6 +76,40 @@ describe('wohnmobil', () => {
             'vom Akku −21 W',
             'Solar 85 W',
         ]);
+    });
+
+    it('a position without charging is visible', () => {
+        assert.deepEqual(chips({ 'inverter.mode': 2 }), ['lädt nicht', 'Solar 0 W']);
+        assert.deepEqual(chips({ 'inverter.mode': 4 }), ['MultiPlus aus', 'Solar 0 W']);
+        assert.deepEqual(chips({ 'inverter.mode': 3 }), ['Landstrom', 'Solar 0 W']);
+        assert.deepEqual(chips({ 'inverter.mode': 2, 'shore.connected': false })[0], 'vom Akku −12 W');
+        assert.deepEqual(chips({ 'inverter.mode': 4, 'battery.soc': 15 }), ['Akku niedrig', 'MultiPlus aus']);
+        assert.equal(view({ 'inverter.mode': 4 }).power[1][1], 'aus');
+        assert.equal(view({ 'inverter.mode': 2 }).power[1][1], 'Wechselrichter');
+        assert.equal(view({ 'inverter.mode': 7 }).mode, null);
+        assert.equal(view().control, false);
+    });
+
+    it('questions warn when the 230 V can go away', () => {
+        const warnt = (mode: 1 | 2 | 3 | 4, shore: boolean | null): boolean => modeFrage(mode, shore).warnung;
+        assert.deepEqual([warnt(4, true), warnt(4, false), warnt(1, false), warnt(1, null)], [true, true, true, true]);
+        assert.deepEqual([warnt(1, true), warnt(2, true), warnt(3, false)], [false, false, false]);
+    });
+
+    it('steps of a command', () => {
+        const start = { mode: 2 as const, at: 0, seen: false };
+        // the old confirmed value is no answer
+        assert.deepEqual(commandStep(start, { val: 2, ack: true }, 10), start);
+        const seen = commandStep(start, { val: 2, ack: false }, 20);
+        assert.deepEqual(seen, { ...start, seen: true });
+        assert.ok(typeof seen === 'object');
+        assert.equal(commandStep(seen, { val: 2, ack: true }, 30), 'ok');
+        assert.equal(commandStep(seen, { val: 3, ack: true }, 30), 'fehler');
+        for (const s of [undefined, { val: 2, ack: false }]) {
+            assert.equal(commandStep(start, s, COMMAND_MS + 1), 'keineAntwort');
+        }
+        assert.match(errorText('login'), /Anmeldung/);
+        assert.match(errorText('x'), /nicht geklappt/);
     });
 
     it('offline by the adapter, by age and without a time', () => {

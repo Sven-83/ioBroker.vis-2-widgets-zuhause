@@ -27,6 +27,9 @@ export const CAMPER_DP = [
     'load.dc',
     'load.ac',
     'inverter.state',
+    'inverter.mode',
+    'control.enabled',
+    'control.error',
     'shore.connected',
 ] as const;
 
@@ -64,6 +67,73 @@ export function camperIds(inst: string, sensors: Sensors): string[] {
     ].map(id => `${inst}.${id}`);
 }
 
+/** Switch position of the MultiPlus: 1 charger only, 2 inverter only, 3 on, 4 off */
+export type CamperMode = 1 | 2 | 3 | 4;
+export const MODE_NAME: Record<CamperMode, string> = {
+    1: 'Nur Ladegerät',
+    2: 'Nur Wechselrichter',
+    3: 'Ein',
+    4: 'Aus',
+};
+
+/** What happens after the change; warnung = could cut off the 230 V and with it the internet access */
+export function modeFrage(mode: CamperMode, shore: boolean | null): { text: string; warnung: boolean } {
+    const weg = 'Hängt der Router an 230 V, geht es danach nur noch vor Ort wieder an.';
+    switch (mode) {
+        case 1:
+            return shore === true
+                ? { text: 'Fällt der Landstrom aus, gibt es keine 230 V mehr.', warnung: false }
+                : { text: `Kein Landstrom: Die 230 V gehen sofort aus. ${weg}`, warnung: true };
+        case 2:
+            return { text: 'Der Akku wird dann nicht geladen, auch nicht am Landstrom.', warnung: false };
+        case 3:
+            return { text: 'Lädt am Landstrom, sonst kommen die 230 V aus dem Akku.', warnung: false };
+        default:
+            return { text: `Keine 230 V und kein Laden. ${weg}`, warnung: true };
+    }
+}
+
+/** Longest time from the tap to the answer of the adapter (it waits up to 45 s itself) */
+export const COMMAND_MS = 75_000;
+
+/** Running command; seen = the command has arrived in ioBroker (ack false) */
+export interface CamperCommand {
+    mode: CamperMode;
+    at: number;
+    seen: boolean;
+}
+
+/** Next step of a command: still running, done, or failed */
+export function commandStep(
+    c: CamperCommand,
+    state: { val: unknown; ack: boolean } | undefined,
+    now: number,
+): CamperCommand | 'ok' | 'fehler' | 'keineAntwort' {
+    if (state && !state.ack) {
+        return now - c.at > COMMAND_MS ? 'keineAntwort' : { ...c, seen: true };
+    }
+    if (c.seen && state) {
+        return num(state.val) === c.mode ? 'ok' : 'fehler';
+    }
+    return now - c.at > COMMAND_MS ? 'keineAntwort' : c;
+}
+
+const ERROR_TEXT: Record<string, string> = {
+    busy: 'Es läuft noch ein anderer Schaltbefehl.',
+    offline: 'Das Wohnmobil ist offline.',
+    login: 'VRM hat die Anmeldung abgelehnt.',
+    network: 'VRM ist gerade nicht erreichbar.',
+    noDevice: 'Das Wohnmobil antwortet nicht.',
+    ambiguous: 'Es gibt mehr als einen MultiPlus.',
+    locked: 'Der MultiPlus lässt sich gerade nicht umstellen.',
+    timeout: 'Keine Bestätigung bekommen, die Stellung ist unklar.',
+};
+
+/** Reason from the state control.error */
+export function errorText(code: unknown): string {
+    return ERROR_TEXT[text(code)] ?? 'Das Umstellen hat nicht geklappt.';
+}
+
 export type CamperStage = 'ok' | 'niedrig' | 'leer';
 export type ChipKind = 'ok' | 'aus' | 'gelb' | 'warn';
 
@@ -86,6 +156,10 @@ export interface CamperView {
     online: boolean;
     stage: CamperStage;
     charging: boolean;
+    mode: CamperMode | null;
+    shore: boolean | null;
+    /** switching is allowed in the adapter */
+    control: boolean;
     /** time of the newest value as text */
     stand: string;
     volt: string;
@@ -114,6 +188,17 @@ const INVERTER_TEXT: Record<number, string> = {
     11: 'Netzteil',
     252: 'extern gesteuert',
 };
+
+/** State as text; VRM reports it minutes after a change of the position, so the position goes first */
+function multiplusText(mode: CamperMode | null, state: number | null): string {
+    if (mode === 4) {
+        return 'aus';
+    }
+    if (mode === 2 && state !== 2) {
+        return 'Wechselrichter';
+    }
+    return state === null ? '—' : (INVERTER_TEXT[state] ?? `Zustand ${state}`);
+}
 
 /** Victron fluid types: fresh water blue, waste water grey, gas amber */
 function tankColor(type: number | null): string {
@@ -174,6 +259,10 @@ export function camperView(
     const stand = last === null ? 'unbekannt' : stamp(last, now);
     const shore = val('shore.connected');
     const solar = n('solar.power');
+    const position = n('inverter.mode');
+    const mode = position === 1 || position === 2 || position === 3 || position === 4 ? position : null;
+    // a position that keeps the battery from being charged must be visible on the tile
+    const hinweis = mode === 4 ? 'MultiPlus aus' : mode === 2 && shore === true ? 'lädt nicht' : '';
 
     const chips: CamperView['chips'] = [];
     if (!online) {
@@ -185,12 +274,16 @@ export function camperView(
             );
         } else if (charging) {
             chips.push({ kind: 'ok', text: `lädt ${mit(watt, 0, 'W', lang)}` });
+        } else if (hinweis) {
+            chips.push({ kind: 'gelb', text: hinweis });
         } else if (shore === true) {
             chips.push({ kind: 'ok', text: 'Landstrom' });
         } else {
             chips.push({ kind: 'aus', text: watt === null ? 'vom Akku' : `vom Akku ${mit(watt, 0, 'W', lang)}` });
         }
-        if (solar !== null) {
+        if (hinweis && chips[0].text !== hinweis) {
+            chips.push({ kind: 'gelb', text: hinweis });
+        } else if (solar !== null) {
             chips.push({ kind: solar >= 1 ? 'gelb' : 'aus', text: `Solar ${mit(solar, 0, 'W', lang)}` });
         }
     }
@@ -203,6 +296,9 @@ export function camperView(
         online,
         stage,
         charging,
+        mode,
+        shore: typeof shore === 'boolean' ? shore : null,
+        control: val('control.enabled') === true,
         stand,
         volt,
         chips,
@@ -215,7 +311,7 @@ export function camperView(
         ],
         power: [
             ['Landstrom', shore === true ? 'angeschlossen' : shore === false ? 'getrennt' : '—'],
-            ['MultiPlus', state === null ? '—' : (INVERTER_TEXT[state] ?? `Zustand ${state}`)],
+            ['MultiPlus', multiplusText(mode, state)],
             ['Solar jetzt', mit(solar, 0, 'W', lang)],
             ['Verbrauch 12 V', mit(n('load.dc'), 0, 'W', lang)],
             ['Verbrauch 230 V', mit(n('load.ac'), 0, 'W', lang)],

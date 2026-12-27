@@ -47,12 +47,37 @@ import {
 import { CountUp, WARN_PATH } from '../components/Fahrzeug';
 import { WallboxRow, ensureWallboxStyles } from '../components/Wallbox';
 import { WohnmobilPopup } from '../components/WohnmobilPopup';
-import { formatNumber } from '../lib/model';
+import { PinPad } from '../components/Overlays';
+import { formatNumber, PIN_DIGITS_DEFAULT } from '../lib/model';
 import { ensureStyles, fonts } from '../lib/theme';
-import { MOTION_FIELDS, PREFIX, SET_INFO, motionAllowed, motionClass, requestTab } from '../lib/vis';
+import {
+    MOTION_FIELDS,
+    PIN_DEFAULTS,
+    PREFIX,
+    SET_INFO,
+    motionAllowed,
+    motionClass,
+    requestPin,
+    requestTab,
+} from '../lib/vis';
 import { StateWatcher, type Snapshot } from '../lib/watch';
-import { camperIds, camperView, parseSensors, STAGE_COLOR, type CamperView, type Sensors } from '../lib/wohnmobil';
+import {
+    camperIds,
+    camperView,
+    COMMAND_MS,
+    commandStep,
+    errorText,
+    parseSensors,
+    STAGE_COLOR,
+    type CamperCommand,
+    type CamperMode,
+    type CamperView,
+    type Sensors,
+} from '../lib/wohnmobil';
 
+/** Target of the PIN script: switches the MultiPlus off */
+const PIN_ZIEL = 'wohnmobil';
+const PIN_TITEL = 'MultiPlus ausschalten';
 const W = 488;
 const H = 218;
 const STYLE_ID = 'zh-fahrzeuge-styles';
@@ -157,6 +182,11 @@ interface FahrzeugeState extends VisRxWidgetState {
     zfShown: boolean;
     /** popup of the camper */
     zfCamper: boolean;
+    /** running command for the MultiPlus */
+    zfCommand: CamperCommand | null;
+    zfError: string;
+    /** own PIN pad (no ZuhausePin widget on the page) */
+    zfPin: boolean;
 }
 
 // ---------------------------------------------------------------- small parts
@@ -271,7 +301,15 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
 
     constructor(props: VisRxWidgetProps) {
         super(props);
-        this.state = { ...this.state, zfNow: Date.now(), zfShown: false, zfCamper: false };
+        this.state = {
+            ...this.state,
+            zfNow: Date.now(),
+            zfShown: false,
+            zfCamper: false,
+            zfCommand: null,
+            zfError: '',
+            zfPin: false,
+        };
     }
 
     static getWidgetInfo(): RxWidgetInfo {
@@ -333,7 +371,14 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
         this.camperWatcher = new StateWatcher(this.props.context.socket, this.onCamper);
         this.watch();
         // clock: "voll ca.", command timeout, night mode
-        this.timers.push(setInterval(() => this.alive && this.tick(), 5_000));
+        this.timers.push(
+            setInterval(() => {
+                if (this.alive) {
+                    this.stepCommand();
+                    this.tick();
+                }
+            }, 5_000),
+        );
         requestAnimationFrame(() => this.alive && this.setState({ zfShown: true }));
     }
 
@@ -393,6 +438,7 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
         if (inst !== this.camperInst) {
             this.camperInst = inst;
             this.sensors = { tanks: [], temperatures: [] };
+            this.confirmedMode = null;
         }
         void this.camperWatcher?.watch(d.wohnmobil === false ? [] : camperIds(inst, this.sensors));
     }
@@ -406,12 +452,71 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
             this.sensors = next;
             this.watchCamper();
         }
+        const position = this.camperWatcher?.snapshot(`${this.camperInst}.inverter.mode`);
+        if (position?.ack) {
+            this.confirmedMode = position.val;
+        }
+        this.stepCommand();
         this.tick();
     };
 
+    /** The command is kept outside the state as well: two events can arrive before React renders */
+    private command: CamperCommand | null = null;
+    /** Position reported by the device; a command alone does not change what is shown */
+    private confirmedMode: unknown = null;
+
+    private stepCommand(): void {
+        if (!this.command) {
+            return;
+        }
+        const next = commandStep(
+            this.command,
+            this.camperWatcher?.snapshot(`${this.camperInst}.inverter.mode`),
+            Date.now(),
+        );
+        if (typeof next === 'object') {
+            this.command = next;
+            return;
+        }
+        this.command = null;
+        this.setState({
+            zfCommand: null,
+            zfError:
+                next === 'ok'
+                    ? ''
+                    : next === 'keineAntwort'
+                      ? 'Der Adapter antwortet nicht.'
+                      : errorText(this.camperWatcher?.val(`${this.camperInst}.control.error`)),
+        });
+    }
+
+    private onMode = (mode: CamperMode): void => {
+        if (this.props.editMode || this.command) {
+            return;
+        }
+        if (mode !== 4) {
+            this.command = { mode, at: Date.now(), seen: false };
+            this.setState({ zfCommand: this.command, zfError: '' });
+            this.props.context.setValue(`${this.camperInst}.inverter.mode`, mode);
+            return;
+        }
+        // off only with the PIN: the PIN script sends the command, in the phone app the login service
+        this.setState({ zfCamper: false, zfError: '' });
+        if (!requestPin({ ziel: PIN_ZIEL, titel: PIN_TITEL })) {
+            this.props.context.setValue(PIN_DEFAULTS.oidZiel, PIN_ZIEL);
+            this.setState({ zfPin: true });
+        }
+    };
+
+    /** also true for a command of another tablet or of the PIN script */
+    private camperPending(): boolean {
+        const s = this.camperWatcher?.snapshot(`${this.camperInst}.inverter.mode`);
+        return !!this.state.zfCommand || (!!s && !s.ack && this.state.zfNow - s.ts < COMMAND_MS);
+    }
+
     private camper(lang: string): CamperView | null {
         return camperView(
-            id => this.camperWatcher?.val(`${this.camperInst}.${id}`),
+            id => (id === 'inverter.mode' ? this.confirmedMode : this.camperWatcher?.val(`${this.camperInst}.${id}`)),
             this.sensors,
             this.state.zfNow,
             lang,
@@ -721,7 +826,19 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
                     <WohnmobilPopup
                         view={camper}
                         motion={motion}
-                        onClose={() => this.setState({ zfCamper: false })}
+                        pending={this.camperPending()}
+                        error={this.state.zfError}
+                        onMode={this.onMode}
+                        onClose={() => this.setState({ zfCamper: false, zfError: '' })}
+                    />
+                ) : null}
+                {this.state.zfPin ? (
+                    <PinPad
+                        title={PIN_TITEL}
+                        hint="PIN eingeben"
+                        digits={PIN_DIGITS_DEFAULT}
+                        onComplete={entry => this.props.context.setValue(PIN_DEFAULTS.oidEingabe, entry)}
+                        onClose={() => this.setState({ zfPin: false })}
                     />
                 ) : null}
             </section>

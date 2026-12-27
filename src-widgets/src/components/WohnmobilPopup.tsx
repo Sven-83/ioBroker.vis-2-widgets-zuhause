@@ -1,12 +1,13 @@
 /*
  * Popup of the camper tile (sketch of 27.12.2026): battery with ring, power, temperatures, tanks and gas.
- * It only shows. The cell voltages have their place already, the values come with the battery driver later.
+ * Switching the MultiPlus only appears when the adapter allows it. The cell voltages have their place already, the values come with the battery driver later.
  */
 import React from 'react';
 
 import { fonts, v } from '../lib/theme';
-import { STAGE_COLOR, type CamperTank, type CamperView } from '../lib/wohnmobil';
+import { STAGE_COLOR, type CamperMode, type CamperTank, type CamperView } from '../lib/wohnmobil';
 import { Frame, useAutoClose } from './ControlPopups';
+import { MultiplusKnoepfe } from './MultiplusKnoepfe';
 import { useSchmal } from './Schmal';
 
 const IDLE_MS = 60_000;
@@ -41,7 +42,7 @@ function Karte({
     );
 }
 
-function Zeilen({ list }: { list: [string, string][] }): React.JSX.Element {
+function Zeilen({ list, hoehe = 29 }: { list: [string, string][]; hoehe?: number }): React.JSX.Element {
     return (
         <>
             {list.map(([name, wert], i) => (
@@ -52,7 +53,7 @@ function Zeilen({ list }: { list: [string, string][] }): React.JSX.Element {
                         justifyContent: 'space-between',
                         alignItems: 'center',
                         gap: 10,
-                        height: 29,
+                        height: hoehe,
                         fontSize: 14,
                         whiteSpace: 'nowrap',
                         borderTop: i ? '1px solid #38383d' : undefined,
@@ -66,15 +67,26 @@ function Zeilen({ list }: { list: [string, string][] }): React.JSX.Element {
     );
 }
 
-function Tank({ t, gross, bewegt }: { t: CamperTank; gross: boolean; bewegt: boolean }): React.JSX.Element {
+function Tank({
+    t,
+    gross,
+    bewegt,
+    flach,
+}: {
+    t: CamperTank;
+    gross: boolean;
+    bewegt: boolean;
+    /** low tubes, so the popup with the switch still fits on the tablet (575 px) */
+    flach: boolean;
+}): React.JSX.Element {
     return (
         <div style={{ textAlign: 'center', fontSize: 12, color: v('text-2'), minWidth: 0 }}>
             <div
                 style={{
                     position: 'relative',
                     width: 46,
-                    height: 104,
-                    margin: '0 auto 6px',
+                    height: flach ? 56 : 104,
+                    margin: flach ? '0 auto 3px' : '0 auto 6px',
                     borderRadius: 10,
                     border: '1px solid #4a4a51',
                     background: '#26262a',
@@ -102,10 +114,10 @@ function Tank({ t, gross, bewegt }: { t: CamperTank; gross: boolean; bewegt: boo
                     color: v('text'),
                 }}
             >
-                {Math.round(t.level)} %
+                {Math.round(t.level)} %{flach && t.liter !== null ? ` · ${Math.round(t.liter)} l` : ''}
             </b>
             <div style={{ overflow: 'hidden', textOverflow: 'ellipsis', whiteSpace: 'nowrap' }}>{t.name}</div>
-            {t.liter === null ? null : <div>{Math.round(t.liter)} l</div>}
+            {flach || t.liter === null ? null : <div>{Math.round(t.liter)} l</div>}
         </div>
     );
 }
@@ -140,11 +152,19 @@ function Zellen(): React.JSX.Element {
     );
 }
 
-export function WohnmobilPopup(p: { view: CamperView; motion: boolean; onClose: () => void }): React.JSX.Element {
+export function WohnmobilPopup(p: {
+    view: CamperView;
+    motion: boolean;
+    pending: boolean;
+    error: string;
+    onMode: (mode: CamperMode) => void;
+    onClose: () => void;
+}): React.JSX.Element {
     const { view } = p;
     const restart = useAutoClose(p.onClose, 'wohnmobil');
     // iPhone app, folded (lib/schmal.ts): one card below the other
     const schmal = !!useSchmal();
+    const flach = view.control && !schmal;
     const [gross, setGross] = React.useState(!p.motion);
     React.useEffect(() => restart(IDLE_MS), [restart]);
     React.useEffect(() => {
@@ -173,7 +193,7 @@ export function WohnmobilPopup(p: { view: CamperView; motion: boolean; onClose: 
             >
                 <Karte
                     titel="AUFBAUBATTERIE"
-                    style={schmal ? undefined : { gridRow: '1 / 3' }}
+                    style={schmal ? undefined : { gridRow: view.control ? '1 / 4' : '1 / 3' }}
                 >
                     <div style={{ position: 'relative', width: RING, height: RING, margin: '0 auto 6px' }}>
                         <svg
@@ -223,15 +243,32 @@ export function WohnmobilPopup(p: { view: CamperView; motion: boolean; onClose: 
                     <Zellen />
                 </Karte>
                 <Karte titel="STROM">
-                    <Zeilen list={view.power} />
+                    <Zeilen
+                        list={view.power}
+                        hoehe={flach ? 27 : 29}
+                    />
                 </Karte>
                 <Karte titel="TEMPERATUREN">
                     {view.temperatures.length ? (
-                        <Zeilen list={view.temperatures.map(t => [t.name, t.text])} />
+                        <Zeilen
+                            list={view.temperatures.map(t => [t.name, t.text])}
+                            hoehe={flach ? 27 : 29}
+                        />
                     ) : (
                         <span style={{ fontSize: 14, color: v('text-2') }}>keine Werte</span>
                     )}
                 </Karte>
+                {view.control ? (
+                    <div style={{ ...KARTE, ...(schmal ? {} : { gridColumn: '2 / 4' }) }}>
+                        <MultiplusKnoepfe
+                            view={view}
+                            schmal={schmal}
+                            pending={p.pending}
+                            error={p.error}
+                            onMode={p.onMode}
+                        />
+                    </div>
+                ) : null}
                 <Karte
                     titel="TANKS UND GAS"
                     style={schmal ? undefined : { gridColumn: '2 / 4' }}
@@ -250,6 +287,7 @@ export function WohnmobilPopup(p: { view: CamperView; motion: boolean; onClose: 
                                     t={t}
                                     gross={gross}
                                     bewegt={p.motion}
+                                    flach={flach}
                                 />
                             ))}
                         </div>
