@@ -269,5 +269,7 @@
     "urlaub_label": "Urlaub",
     "urlaub_base": "Datenpunkt-Ordner",
     "urlaub_base_tip": "Ordner des Skripts „urlaub“ (status, start, rueckkehr, ein …)",
-    "urlaub_name": "Name"
+    "urlaub_name": "Name",
+    "fahrzeuge_camper": "Wohnmobil anzeigen",
+    "fahrzeuge_camper_instance": "Instanz Wohnmobil (vrm-monitor)"
 }

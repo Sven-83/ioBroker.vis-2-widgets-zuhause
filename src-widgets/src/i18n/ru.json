@@ -269,5 +269,7 @@
     "urlaub_label": "Отпуск",
     "urlaub_base": "Папка точек данных",
     "urlaub_base_tip": "Папка скрипта «urlaub» (status, start, rueckkehr, ein …)",
-    "urlaub_name": "Имя"
+    "urlaub_name": "Имя",
+    "fahrzeuge_camper": "Показать автодом",
+    "fahrzeuge_camper_instance": "Экземпляр автодома (vrm-monitor)"
 }

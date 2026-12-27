@@ -2,7 +2,8 @@
  * VIS-2 widget "Fahrzeuge": card of the start page for the adapter ioBroker.mobility (Ford + Easee + fuel prices).
  * Look decided 13.11.2026 (sketch v3):
  * - top row: one column per car (fuel = amber, electric = green) with level, range and warning symbols,
- *   the fuel car also shows the cheapest station right now; optional dashed "camper, planned" column.
+ *   the fuel car also shows the cheapest station right now; optional camper column (adapter vrm-monitor,
+ *   27.12.2026), dashed "planned" as long as there are no values. A tap on the camper opens its popup.
  *   A tap on a car opens its detail page (inside a ZuhauseSeiten frame when there is one).
  * - bottom row: both wallboxes with start/stop. Grey and locked without a car, yellow "Start" with a car,
  *   red "Stopp" while charging; after a tap a spinner until the wallbox confirms (no double tap).
@@ -45,10 +46,12 @@ import {
 } from '../lib/fahrzeuge';
 import { CountUp, WARN_PATH } from '../components/Fahrzeug';
 import { WallboxRow, ensureWallboxStyles } from '../components/Wallbox';
+import { WohnmobilPopup } from '../components/WohnmobilPopup';
 import { formatNumber } from '../lib/model';
 import { ensureStyles, fonts } from '../lib/theme';
 import { MOTION_FIELDS, PREFIX, SET_INFO, motionAllowed, motionClass, requestTab } from '../lib/vis';
 import { StateWatcher, type Snapshot } from '../lib/watch';
+import { camperIds, camperView, parseSensors, STAGE_COLOR, type CamperView, type Sensors } from '../lib/wohnmobil';
 
 const W = 488;
 const H = 218;
@@ -82,6 +85,8 @@ button.zf-auto:active{transform:scale(.97)}
 .zf-chip{font-size:10px;font-weight:600;border-radius:6px;padding:2px 6px;border:1px solid;white-space:nowrap}
 .zf-chip.ok{color:var(--st-on-fg,#9fe0b2);background:var(--st-on-bg,#183323);border-color:var(--st-on-bd,#3f8f57)}
 .zf-chip.aus{color:var(--text-2,#a3a19a);border-color:var(--st-off-bd,#4f4f56)}
+.zf-chip.gelb{color:#ffd98a;background:#3a3014;border-color:#8f7330}
+.zf-chip.warn{color:var(--warn-fg,#ffb3b3);background:var(--warn-bg,#3a1d1f);border-color:var(--warn-bd,#e5484d)}
 .zf-tank{margin-top:6px;font-size:11px;display:flex;justify-content:space-between;align-items:center;gap:6px;padding:1px 6px;border-radius:6px;border:1px solid var(--st-on-bd,#3f8f57);background:var(--st-on-bg,#183323);color:var(--st-on-fg,#9fe0b2);white-space:nowrap;min-width:0}
 .zf-tank span{overflow:hidden;text-overflow:ellipsis}
 .zf-tank b{font-family:${fonts.numbers};font-weight:600;font-size:12px;flex:none}
@@ -89,6 +94,13 @@ button.zf-auto:active{transform:scale(.97)}
 .zf-wm .z{display:flex;justify-content:space-between;margin-top:6px}
 .zf-wm .z div{font-size:10px;color:var(--text-2,#a3a19a)}
 .zf-wm .z b{display:block;font-family:${fonts.numbers};font-weight:600;font-size:17px;color:var(--text-2,#a3a19a)}
+button.zf-wmk{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
+.zf-wmk.niedrig{border-color:#8f7330}
+.zf-wmk.niedrig .zf-wert>span{color:#ffd98a}
+.zf-wmk.leer{border-color:var(--warn-bd,#e5484d)}
+.zf-wmk.leer .zf-wert>span{color:var(--warn-fg,#ffb3b3)}
+.zf-wmk.alt{border-color:var(--border,#36363b)}
+.zf-wmk.alt .zf-wert,.zf-wmk.alt .zf-balken,.zf-wmk.alt .zf-name>i{filter:grayscale(1);opacity:.5}
 .zf-laedt .zf-wert::after{content:'';width:8px;height:8px;border-radius:50%;background:${COLOR.ev};margin-left:2px;align-self:center;animation:zf-puls 1.2s ease-out infinite}
 .zf-laedt .zf-balken>b{background:linear-gradient(90deg,${COLOR.ev} 0%,#b8f5c7 50%,${COLOR.ev} 100%)!important;background-size:200% 100%!important;animation:zf-fluss 1.6s linear infinite}
 @keyframes zf-puls{0%{box-shadow:0 0 0 0 rgba(111,224,138,.7)}100%{box-shadow:0 0 0 10px rgba(111,224,138,0)}}
@@ -133,6 +145,7 @@ interface FahrzeugeRxData {
     wallbox1: number;
     wallbox2: number;
     wohnmobil: boolean;
+    wohnmobilInstanz: string;
     animation: string;
     animationStufe: string;
     nachtAus: boolean;
@@ -142,6 +155,8 @@ interface FahrzeugeState extends VisRxWidgetState {
     zfNow: number;
     /** false until the first frame, so the bars grow from 0 */
     zfShown: boolean;
+    /** popup of the camper */
+    zfCamper: boolean;
 }
 
 // ---------------------------------------------------------------- small parts
@@ -211,7 +226,8 @@ function WarnIcons({ list, lang }: { list: Warning[]; lang: string }): React.JSX
     );
 }
 
-function Camper(): React.JSX.Element {
+/** Camper without values (adapter not installed yet) */
+function CamperGeplant(): React.JSX.Element {
     return (
         <div className="zf-auto zf-wm">
             <div className="zf-name">
@@ -246,12 +262,16 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
     FahrzeugeState
 > {
     private watcher?: StateWatcher;
+    private camperWatcher?: StateWatcher;
+    /** last known tanks and sensors: the list must not vanish while the watcher changes its ids */
+    private sensors: Sensors = { tanks: [], temperatures: [] };
+    private camperInst = '';
     private timers: ReturnType<typeof setInterval>[] = [];
     private alive = true;
 
     constructor(props: VisRxWidgetProps) {
         super(props);
-        this.state = { ...this.state, zfNow: Date.now(), zfShown: false };
+        this.state = { ...this.state, zfNow: Date.now(), zfShown: false, zfCamper: false };
     }
 
     static getWidgetInfo(): RxWidgetInfo {
@@ -279,6 +299,12 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
                         { name: 'wallbox1', type: 'number', label: 'fahrzeuge_wb1', default: 1, min: 0, max: 9 },
                         { name: 'wallbox2', type: 'number', label: 'fahrzeuge_wb2', default: 2, min: 0, max: 9 },
                         { name: 'wohnmobil', type: 'checkbox', label: 'fahrzeuge_camper', default: true },
+                        {
+                            name: 'wohnmobilInstanz',
+                            type: 'text',
+                            label: 'fahrzeuge_camper_instance',
+                            default: 'vrm-monitor.0',
+                        },
                     ],
                 },
                 { name: 'motion', label: 'group_animation', fields: MOTION_FIELDS },
@@ -304,6 +330,7 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
         ensureFahrzeugeStyles();
         ensureWallboxStyles();
         this.watcher = new StateWatcher(this.props.context.socket, this.onStates);
+        this.camperWatcher = new StateWatcher(this.props.context.socket, this.onCamper);
         this.watch();
         // clock: "voll ca.", command timeout, night mode
         this.timers.push(setInterval(() => this.alive && this.tick(), 5_000));
@@ -318,6 +345,7 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
         this.alive = false;
         this.timers.forEach(t => clearInterval(t));
         this.watcher?.stop();
+        this.camperWatcher?.stop();
         super.componentWillUnmount();
     }
 
@@ -356,6 +384,38 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
             ...this.boxes().flatMap(n => CHARGER_DP.map(dp => this.cid(n, dp))),
         ];
         void this.watcher?.watch(ids);
+        this.watchCamper();
+    }
+
+    private watchCamper(): void {
+        const d = this.state.rxData;
+        const inst = (d.wohnmobilInstanz || 'vrm-monitor.0').trim().replace(/\.$/, '');
+        if (inst !== this.camperInst) {
+            this.camperInst = inst;
+            this.sensors = { tanks: [], temperatures: [] };
+        }
+        void this.camperWatcher?.watch(d.wohnmobil === false ? [] : camperIds(inst, this.sensors));
+    }
+
+    private onCamper = (): void => {
+        if (!this.alive) {
+            return;
+        }
+        const next = parseSensors(this.camperWatcher?.val(`${this.camperInst}.sensors`));
+        if (next && JSON.stringify(next) !== JSON.stringify(this.sensors)) {
+            this.sensors = next;
+            this.watchCamper();
+        }
+        this.tick();
+    };
+
+    private camper(lang: string): CamperView | null {
+        return camperView(
+            id => this.camperWatcher?.val(`${this.camperInst}.${id}`),
+            this.sensors,
+            this.state.zfNow,
+            lang,
+        );
     }
 
     private val(id: string): unknown {
@@ -505,6 +565,67 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
         );
     }
 
+    private renderCamper(c: CamperView, motion: boolean): React.JSX.Element {
+        const cls = `zf-auto zf-wmk ${c.stage}${c.charging ? ' zf-laedt' : ''}${c.online ? '' : ' alt'}`;
+        const aria = ['Wohnmobil', `${Math.round(c.soc)} %`, c.volt, ...c.chips.map(x => x.text)].join(', ');
+        const inner = (
+            <>
+                <span className="zf-pfeil">›</span>
+                <div className="zf-name">
+                    <i style={{ background: STAGE_COLOR[c.stage] }} />
+                    <em>Wohnmobil</em>
+                </div>
+                <div className="zf-wert">
+                    <span>
+                        <CountUp
+                            value={Math.round(c.soc)}
+                            animate={motion}
+                        />
+                        {' %'}
+                    </span>
+                    <small>{c.volt}</small>
+                </div>
+                <div className="zf-balken">
+                    <b
+                        style={{
+                            width: `${this.state.zfShown || !motion ? clampPct(c.soc) : 0}%`,
+                            background: STAGE_COLOR[c.stage],
+                        }}
+                    />
+                </div>
+                <div className="zf-chips">
+                    {c.chips.map(x => (
+                        <span
+                            key={x.text}
+                            className={`zf-chip ${x.kind}`}
+                        >
+                            {x.text}
+                        </span>
+                    ))}
+                </div>
+            </>
+        );
+        return this.props.editMode ? (
+            <div
+                key="camper"
+                className={cls}
+                aria-label={aria}
+            >
+                {inner}
+            </div>
+        ) : (
+            <button
+                key="camper"
+                type="button"
+                className={cls}
+                aria-label={aria}
+                onClick={() => this.setState({ zfCamper: true })}
+            >
+                {inner}
+            </button>
+        );
+    }
+
     private renderWallbox(n: number, phase: WallboxPhase, car: string, lang: string): React.JSX.Element {
         return (
             <WallboxRow
@@ -566,6 +687,7 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
             : oldAdapter
               ? 'Adapter ohne Verbindung'
               : `${down!.join(', ')} ohne Verbindung`;
+        const camper = d.wohnmobil !== false ? this.camper(lang) : null;
         const columns = cars.length + (d.wohnmobil !== false ? 1 : 0);
 
         return (
@@ -584,7 +706,8 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
                     style={{ gridTemplateColumns: `repeat(${Math.max(1, columns)}, minmax(0, 1fr))` }}
                 >
                     {cars.map((n, i) => this.renderCar(n, views[i], motion, lang, wbCharging))}
-                    {d.wohnmobil !== false ? <Camper key="camper" /> : null}
+                    {camper ? this.renderCamper(camper, motion) : null}
+                    {d.wohnmobil !== false && !camper ? <CamperGeplant key="camper" /> : null}
                 </div>
                 {boxes.length ? (
                     <>
@@ -593,6 +716,13 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
                             {boxes.map(n => this.renderWallbox(n, phases.get(n) ?? 'frei', carAt(n), lang))}
                         </div>
                     </>
+                ) : null}
+                {camper && this.state.zfCamper && !this.props.editMode ? (
+                    <WohnmobilPopup
+                        view={camper}
+                        motion={motion}
+                        onClose={() => this.setState({ zfCamper: false })}
+                    />
                 ) : null}
             </section>
         );

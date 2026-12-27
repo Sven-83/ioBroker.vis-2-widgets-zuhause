@@ -269,5 +269,7 @@
     "urlaub_label": "Vacation",
     "urlaub_base": "Data point folder",
     "urlaub_base_tip": "Folder of the script \"urlaub\" (status, start, rueckkehr, ein …)",
-    "urlaub_name": "Name"
+    "urlaub_name": "Name",
+    "fahrzeuge_camper": "Show camper",
+    "fahrzeuge_camper_instance": "Camper instance (vrm-monitor)"
 }
