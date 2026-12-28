@@ -22,6 +22,7 @@ import {
     parseVorlagen,
     parseWindows,
     plugSwitch,
+    schaltStand,
     tageSeit,
     tageText,
     ueberschneidung,
@@ -155,6 +156,44 @@ describe('becken', () => {
         assert.equal(ueberschneidung(1, 841, 1, andere), 3);
         assert.equal(ueberschneidung(1, 850, 1, andere), null);
         assert.equal(ueberschneidung(2, 843, 5, andere), null);
+    });
+
+    it('daily dose: switched off it keeps time, amount and days for the button', () => {
+        const aus = dosierplan(false, '', '{"on":false,"time":"14:03","ml":10,"days":124}', 1);
+        assert.deepEqual(aus, { on: false, minute: 843, ml: 10, days: 124, bekannt: true });
+        // never set here: 10:00 with the learnt amount
+        assert.deepEqual(dosierplan(false, '', '{"on":false}', 10), {
+            on: false,
+            minute: 600,
+            ml: 10,
+            days: 127,
+            bekannt: false,
+        });
+        // on: the time of the pump counts, not the stored one
+        assert.equal(dosierplan(true, '14:00', '{"on":true,"time":"09:00","ml":5}', 1).minute, 840);
+    });
+
+    it('daily dose: answer of the adapter', () => {
+        const s = { n: 3, art: 'an' as const, vorher: 5 };
+        const stand = (r: unknown, ts: number | undefined = 9): string => schaltStand(s, r, ts).stand;
+        assert.equal(stand('confirmed: pump 3 daily dose off', 5), 'wartet');
+        assert.equal(schaltStand(s, 'confirmed: pump 3 daily dose off', undefined).stand, 'wartet');
+        assert.equal(stand(null), 'wartet');
+        assert.equal(stand('sent, reading the plan back'), 'wartet');
+        assert.equal(stand('confirmed: pump 2 total 5 -> 6 ml'), 'wartet');
+        assert.equal(stand('not confirmed: pump 2 total 5 -> 5 ml - please check the pump'), 'wartet');
+        assert.equal(stand('confirmed: pump 3 doses daily at 14:03 (amount and weekdays ...)'), 'ok');
+        assert.equal(stand('confirmed: pump 3 daily dose off'), 'ok');
+        const text = (r: string): string => {
+            const x = schaltStand(s, r, 9);
+            return x.stand === 'fehler' ? x.text : '';
+        };
+        assert.match(text('error: would dose at the same time: pump 2 doses 5 ml at 14:00 - x'), /mit P2/);
+        assert.match(text('error: proxy not connected'), /Bluetooth/);
+        assert.match(text('error: device not reachable (no power, or held by the app/hub?)'), /nicht erreichbar/);
+        assert.match(text('not confirmed: pump 3 reports off - please check in the app'), /nicht übernommen/);
+        assert.match(text('sent, not confirmed (pump not read)'), /zurücklesen/);
+        assert.match(text('error: abc'), /abc/);
     });
 
     it('care: history, tasks and days since (data of aquarium.js)', () => {

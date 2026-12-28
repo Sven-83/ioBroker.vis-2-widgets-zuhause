@@ -89,6 +89,9 @@ const CSS = `
 .zb .btn.prim{background:var(--zb-on);border-color:var(--zb-on);color:var(--zb-onfg)}
 .zb .btn.wide{width:100%;height:38px;font-size:13px;flex:none}
 .zb .btn:disabled{opacity:.4}
+.zb .tag{min-width:112px;height:40px;border-radius:12px;border:1px solid var(--zb-swbd);background:#2a2a2d;color:var(--zb-muted);font:600 14px var(--zb-font);cursor:pointer;flex:none;padding:0 14px}
+.zb .tag.an{background:var(--zb-on);border-color:var(--zb-on);color:var(--zb-onfg);box-shadow:inset 0 2px 5px rgba(0,0,0,.28)}
+.zb .tag.schaltet{background:var(--zb-swbg);color:var(--zb-text2);cursor:default}
 .zb .holdbtn .hold{background:rgba(242,193,78,.45)}
 .zb .del{width:24px;height:24px;border:0;background:transparent;color:var(--zb-text2);font-size:12px;cursor:pointer;padding:0}
 .zb input[type=range]{-webkit-appearance:none;appearance:none;width:100%;height:24px;background:transparent;margin:0}

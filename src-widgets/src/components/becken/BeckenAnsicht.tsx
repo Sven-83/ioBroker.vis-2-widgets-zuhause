@@ -14,6 +14,7 @@ import {
     ALLE_TAGE,
     CURVE_DEFAULT,
     type Dosierplan,
+    type Schaltung,
     dosierplan,
     type Curve,
     faellig,
@@ -44,6 +45,7 @@ import {
     plugPower,
     plugSwitch,
     pumpId,
+    schaltStand,
     PUMPS,
     tageSeit,
     tageText,
@@ -64,6 +66,8 @@ import { startTank } from './tank';
 export const VORLAGEN_ID = '0_userdata.0.vis.aquarium.lichtVorlagen';
 const W = 1050;
 const H = 575;
+/** longest wait for the answer of the dosing pump (Bluetooth with retries) */
+const SCHALT_MAX_MS = 60_000;
 
 export interface BeckenProps {
     /** current value of a data point */
@@ -90,6 +94,10 @@ interface S {
     co2Edit: Array<[number, number]> | null;
     /** drafts of the daily dose plans (minute, ml, days) */
     planEdit: Record<number, { minute: number; ml: number; days: number }>;
+    /** daily dose command waiting for the answer of the pump (one at a time) */
+    schaltung: Schaltung | null;
+    /** why the last daily dose command of a pump failed */
+    planFehler: Record<number, string>;
     fanHand: number;
     hell: number;
     renamePump: number | null;
@@ -384,6 +392,8 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
         wwPct: null,
         pick: [],
         planEdit: {},
+        schaltung: null,
+        planFehler: {},
     };
     private canvas = React.createRef<HTMLCanvasElement>();
     private back = React.createRef<SVGSVGElement>();
@@ -394,6 +404,7 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
     private stopTank?: () => void;
     private raf = 0;
     private clock?: ReturnType<typeof setInterval>;
+    private schaltTimer?: ReturnType<typeof setTimeout>;
     private parts: Array<{ p: SVGPathElement; L: number; d: number; v: number; el: SVGCircleElement }> = [];
     private hellBase: [number, number, number, number] | null = null;
     private model: Modell | null = null;
@@ -471,6 +482,7 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
     }
 
     componentDidUpdate(): void {
+        this.pruefeSchaltung();
         this.messeSchmal();
         this.meldeSheet();
         this.collectParts();
@@ -478,6 +490,7 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
 
     componentWillUnmount(): void {
         this.stopTank?.();
+        clearTimeout(this.schaltTimer);
         cancelAnimationFrame(this.raf);
         clearInterval(this.clock);
         window.removeEventListener('resize', this.fit);
@@ -584,6 +597,54 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
     private set(id: string, value: ioBroker.StateValue, msg: string): void {
         this.props.set(id, value);
         this.setState({ msg });
+    }
+
+    /** Sends a daily dose command and waits for the answer of the pump (no second command meanwhile) */
+    private schalte(n: number, art: Schaltung['art'], plan: Record<string, unknown>, msg: string): void {
+        if (this.state.schaltung) {
+            return;
+        }
+        const planFehler = { ...this.state.planFehler };
+        delete planFehler[n];
+        this.setState({ schaltung: { n, art, vorher: this.props.ts(IDS.pumpResult) }, planFehler });
+        clearTimeout(this.schaltTimer);
+        this.schaltTimer = setTimeout(() => {
+            const on = this.v(pumpId(n, 'planOn')) === true;
+            const ok = art !== 'plan' && on === (art === 'an');
+            this.schaltEnde(ok ? '' : 'Keine Rückmeldung von der Pumpe. Angezeigt wird der zuletzt gelesene Zustand.');
+        }, SCHALT_MAX_MS);
+        this.set(pumpId(n, 'plan'), JSON.stringify(plan), msg);
+    }
+
+    private pruefeSchaltung(): void {
+        const s = this.state.schaltung;
+        if (s) {
+            const r = schaltStand(s, this.v(IDS.pumpResult), this.props.ts(IDS.pumpResult));
+            if (r.stand !== 'wartet') {
+                this.schaltEnde(r.stand === 'fehler' ? r.text : '');
+            }
+        }
+    }
+
+    /** The answer is there: a draft is dropped only when the pump took it */
+    private schaltEnde(fehler: string): void {
+        const s = this.state.schaltung;
+        clearTimeout(this.schaltTimer);
+        if (!s) {
+            return;
+        }
+        if (fehler) {
+            this.setState({
+                schaltung: null,
+                planFehler: { ...this.state.planFehler, [s.n]: fehler },
+                msg: `P${s.n}: ${fehler}`,
+            });
+            return;
+        }
+        const planEdit = { ...this.state.planEdit };
+        delete planEdit[s.n];
+        const text = { an: 'tägliche Dosis ist an', aus: 'tägliche Dosis ist aus', plan: 'Plan gespeichert' }[s.art];
+        this.setState({ schaltung: null, planEdit, msg: `P${s.n}: ${text} (von der Pumpe bestätigt)` });
     }
 
     /** daily dose plans of all pumps */
@@ -1762,7 +1823,7 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                                     }
                                 />
                             </div>
-                            {this.planBlock(p.n)}
+                            {this.planBlock(p.n, p.remaining === null)}
                         </div>
                     );
                 })}
@@ -1780,8 +1841,8 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                         />
                     </div>
                     <div className="small">
-                        Dosierzeiten und Tagesmengen stellt die Chihiros-App ein. „Dosieren“ 1 s halten, max. {MAX_DOSE}{' '}
-                        ml.
+                        „Täglich dosieren“ schaltet sofort, „Plan speichern“ ändert Uhrzeit, Menge und Tage. „Dosieren“
+                        1 s halten, max. {MAX_DOSE} ml.
                     </div>
                 </div>
             </>
@@ -1794,52 +1855,86 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
     }
 
     /** Daily dose of one pump: on/off, time, amount, weekdays; never two pumps at once (Sven 20.11.2026) */
-    private planBlock(n: number): React.ReactNode {
+    private planBlock(n: number, leer: boolean): React.ReactNode {
         const alle = this.plaene();
         const plan = alle.find(x => x.n === n)!.plan;
-        const d = this.state.planEdit[n] ?? { minute: plan.on ? plan.minute : 600, ml: plan.ml, days: plan.days };
+        const d = this.state.planEdit[n] ?? { minute: plan.minute, ml: plan.ml, days: plan.days };
         const edit = (ch: Partial<typeof d>): void =>
             this.setState({ planEdit: { ...this.state.planEdit, [n]: { ...d, ...ch } } });
         const konflikt = ueberschneidung(n, d.minute, d.ml, alle);
         const geaendert =
-            (plan.on && !plan.bekannt) ||
-            (!!this.state.planEdit[n] &&
-                (!plan.on || d.minute !== plan.minute || d.ml !== plan.ml || d.days !== plan.days));
-        const save = (): void => {
-            const time = hhmm(d.minute);
-            this.set(
-                pumpId(n, 'plan'),
-                JSON.stringify({ on: true, time, ml: d.ml, days: d.days }),
-                `P${n}: ${fmt(d.ml, 1)} ml um ${time}, ${tageText(d.days)} … Bestätigung über die Pumpe`,
+            plan.on &&
+            (!plan.bekannt ||
+                (!!this.state.planEdit[n] && (d.minute !== plan.minute || d.ml !== plan.ml || d.days !== plan.days)));
+        const laeuft = this.state.schaltung;
+        const eigene = laeuft?.n === n ? laeuft : null;
+        const daten = { time: hhmm(d.minute), ml: d.ml, days: d.days };
+        const ein = (art: 'an' | 'plan'): void =>
+            this.schalte(
+                n,
+                art,
+                { on: true, ...daten },
+                `P${n}: ${fmt(d.ml, 1)} ml um ${daten.time}, ${tageText(d.days)} … Bestätigung über die Pumpe`,
             );
-            const rest = { ...this.state.planEdit };
-            delete rest[n];
-            this.setState({ planEdit: rest });
+        // why the daily dose cannot be switched on right now (shown at the button)
+        const grund = plan.on
+            ? ''
+            : leer
+              ? 'Flasche ist nicht befüllt. Erst „Befüllt – aktivieren“ antippen.'
+              : konflikt
+                ? `Einschalten geht nicht: überschneidet sich mit P${konflikt}. Bitte andere Uhrzeit wählen.`
+                : '';
+        const tippe = (): void => {
+            if (laeuft) {
+                this.setState({ msg: `P${laeuft.n} schaltet noch, bitte kurz warten` });
+            } else if (plan.on) {
+                this.schalte(
+                    n,
+                    'aus',
+                    {
+                        on: false,
+                        ...(plan.bekannt ? { time: hhmm(plan.minute), ml: plan.ml, days: plan.days } : {}),
+                    },
+                    `P${n}: tägliche Dosis aus …`,
+                );
+            } else if (grund) {
+                this.setState({ msg: `P${n}: ${grund}` });
+            } else {
+                ein('an');
+            }
         };
+        const fehler = this.state.planFehler[n];
         return (
             <>
                 <div className="line">
                     <span className="k">Täglich dosieren</span>
-                    <Switch
-                        on={plan.on}
-                        label={`Pumpe ${n} täglich dosieren`}
-                        onToggle={() =>
-                            plan.on
-                                ? this.set(
-                                      pumpId(n, 'plan'),
-                                      JSON.stringify({ on: false }),
-                                      `P${n}: tägliche Dosis aus …`,
-                                  )
-                                : edit({})
-                        }
-                    />
+                    <button
+                        type="button"
+                        className={`tag ${eigene && eigene.art !== 'plan' ? 'schaltet' : plan.on ? 'an' : ''}`}
+                        aria-pressed={plan.on}
+                        aria-label={`Pumpe ${n} täglich dosieren`}
+                        onClick={tippe}
+                    >
+                        {eigene && eigene.art !== 'plan' ? 'schalte …' : plan.on ? 'An' : 'Aus'}
+                    </button>
                 </div>
+                {fehler || grund ? (
+                    <div
+                        className="hint"
+                        role="status"
+                        style={{ color: fehler ? '#ffb3b3' : undefined }}
+                    >
+                        {fehler || grund}
+                    </div>
+                ) : null}
                 <div className="small">
                     {plan.on
                         ? `${hhmm(plan.minute)} · ${plan.bekannt ? `${fmt(plan.ml, 1)} ml · ${tageText(plan.days)}` : 'Menge in der App eingestellt'}`
-                        : 'aus'}
+                        : leer
+                          ? 'aus'
+                          : `aus · eingeschaltet wird mit ${daten.time} · ${fmt(d.ml, 1)} ml · ${tageText(d.days)}`}
                 </div>
-                {plan.on || this.state.planEdit[n] ? (
+                {plan.on || !leer ? (
                     <>
                         <div className="line">
                             <span className="k">Uhrzeit</span>
@@ -1882,7 +1977,7 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                                 alle
                             </button>
                         </div>
-                        {konflikt ? (
+                        {konflikt && plan.on ? (
                             <div
                                 className="hint"
                                 style={{ color: '#ffb3b3' }}
@@ -1901,10 +1996,10 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                             <button
                                 type="button"
                                 className="btn prim"
-                                disabled={!!konflikt}
-                                onClick={save}
+                                disabled={!!konflikt || !!laeuft}
+                                onClick={() => ein('plan')}
                             >
-                                Plan speichern
+                                {eigene?.art === 'plan' ? 'speichere …' : 'Plan speichern'}
                             </button>
                         ) : null}
                     </>

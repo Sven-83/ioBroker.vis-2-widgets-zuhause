@@ -382,6 +382,9 @@ export const WOCHENTAGE: Array<[string, number]> = [
 ];
 export const ALLE_TAGE = 127;
 
+/** Start of a daily dose that never had a time (10:00) */
+const PLAN_START = 600;
+
 export interface Dosierplan {
     on: boolean;
     /** minutes after midnight */
@@ -397,21 +400,23 @@ export interface Dosierplan {
  *
  * @param on pumpN.planOn
  * @param time pumpN.planTime
- * @param raw pumpN.plan (JSON of the adapter)
+ * @param raw pumpN.plan (JSON of the adapter; while the dose is off it keeps the last time, amount and days)
  * @param fallbackMl amount when unknown (e.g. the learnt daily dose)
  */
 export function dosierplan(on: unknown, time: unknown, raw: unknown, fallbackMl: number): Dosierplan {
-    let own: { ml?: unknown; days?: unknown } = {};
+    let own: { ml?: unknown; days?: unknown; time?: unknown } = {};
     try {
         own = typeof raw === 'string' && raw ? (JSON.parse(raw) as typeof own) : {};
     } catch {
         own = {};
     }
-    const m = typeof time === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(time) : null;
+    // off: the pump reports no time, the button switches on with the last one
+    const zeit = on === true ? time : own.time;
+    const m = typeof zeit === 'string' ? /^(\d{1,2}):(\d{2})$/.exec(zeit) : null;
     const bekannt = typeof own.ml === 'number';
     return {
         on: on === true,
-        minute: m ? Number(m[1]) * 60 + Number(m[2]) : 0,
+        minute: m ? Number(m[1]) * 60 + Number(m[2]) : on === true ? 0 : PLAN_START,
         ml: bekannt ? (own.ml as number) : fallbackMl,
         days: typeof own.days === 'number' && own.days >= 1 && own.days <= ALLE_TAGE ? own.days : ALLE_TAGE,
         bekannt,
@@ -468,6 +473,57 @@ export function ueberschneidung(
         }
     }
     return null;
+}
+
+/** A daily dose command on its way to the pump */
+export interface Schaltung {
+    n: number;
+    art: 'an' | 'aus' | 'plan';
+    /** time stamp of the command result before the command: only a newer result belongs to it */
+    vorher: number | undefined;
+}
+
+export type SchaltStand = { stand: 'wartet' } | { stand: 'ok' } | { stand: 'fehler'; text: string };
+
+/**
+ * What the adapter answered to a daily dose command (dosierpumpe.commandResult). The button turns yellow only
+ * when the pump itself reports the dose (Sven 28.12.2026).
+ *
+ * @param s the command
+ * @param result text of the adapter
+ * @param ts time stamp of the text
+ */
+export function schaltStand(s: Schaltung, result: unknown, ts: number | undefined): SchaltStand {
+    if (typeof result !== 'string' || ts === undefined || ts === s.vorher) {
+        return { stand: 'wartet' };
+    }
+    // counter check of a manual dose that is still running
+    if (/pump \d total /.test(result)) {
+        return { stand: 'wartet' };
+    }
+    if (/^confirmed: pump \d (doses daily|daily dose off)/.test(result)) {
+        return { stand: 'ok' };
+    }
+    if (result.startsWith('sent, not confirmed')) {
+        return { stand: 'fehler', text: 'Gesendet, aber die Pumpe ließ sich nicht zurücklesen.' };
+    }
+    if (result.startsWith('not confirmed')) {
+        return { stand: 'fehler', text: 'Die Pumpe hat den Befehl nicht übernommen. Bitte noch einmal versuchen.' };
+    }
+    if (!result.startsWith('error:')) {
+        return { stand: 'wartet' };
+    }
+    const m = /would dose at the same time: pump (\d)/.exec(result);
+    if (m) {
+        return { stand: 'fehler', text: `Überschneidet sich mit P${m[1]}. Bitte andere Uhrzeit wählen.` };
+    }
+    if (result.includes('proxy not connected')) {
+        return { stand: 'fehler', text: 'Bluetooth am Aquarium ist nicht verbunden.' };
+    }
+    if (/not reachable|held by|no connection|timeout/i.test(result)) {
+        return { stand: 'fehler', text: 'Dosierpumpe nicht erreichbar (kein Strom oder Chihiros-App verbunden).' };
+    }
+    return { stand: 'fehler', text: `Befehl fehlgeschlagen: ${result.slice(6).trim()}` };
 }
 
 // ---------- care (phase 7: data of script.js.vis2.Aquarium; until then the defaults) ----------
