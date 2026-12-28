@@ -429,11 +429,24 @@ export function BefeuchterPopup(p: BefeuchterPopupProps): React.JSX.Element {
                                         onClick={() => p.onLaufzeit(stepLaufzeit(s.laufzeitMin, 1))}
                                     />
                                 </Zeile>
-                                <div style={{ display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }}>
+                                <div
+                                    style={
+                                        schmal
+                                            ? {
+                                                  display: 'grid',
+                                                  gridTemplateColumns: 'repeat(5, minmax(0, 1fr))',
+                                                  gap: 6,
+                                                  marginTop: 10,
+                                              }
+                                            : { display: 'flex', gap: 6, flexWrap: 'wrap', marginTop: 10 }
+                                    }
+                                >
                                     {SCHNELLWAHL.map(m => (
                                         <Knopf
                                             key={m}
-                                            text={m ? fmtDauer(m).replace(':00 h', ' h') : 'ohne Ende'}
+                                            text={
+                                                m ? fmtDauer(m).replace(':00 h', ' h') : schmal ? 'endlos' : 'ohne Ende'
+                                            }
                                             sel={s.laufzeitMin === m}
                                             height={40}
                                             onClick={() => p.onLaufzeit(m)}
@@ -444,13 +457,13 @@ export function BefeuchterPopup(p: BefeuchterPopupProps): React.JSX.Element {
                         )}
                         <div
                             style={{
-                                marginTop: 14,
-                                padding: '10px 12px',
+                                marginTop: schmal ? 10 : 14,
+                                padding: schmal ? '8px 12px' : '10px 12px',
                                 borderRadius: 12,
                                 background: v('sw-off-bg'),
                                 fontSize: 13.5,
                                 lineHeight: 1.4,
-                                minHeight: 40,
+                                minHeight: schmal ? 0 : 40,
                                 color: p.failed ? v('warn-fg') : v('text'),
                             }}
                         >

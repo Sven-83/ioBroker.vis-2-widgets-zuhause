@@ -24,6 +24,8 @@ import { Frame, useAutoClose } from './ControlPopups';
 import { useSchmal } from './Schmal';
 
 const SIZE = 330;
+/** size of the wheel on the folded phone */
+const RAD_SCHMAL = 0.7;
 const C = SIZE / 2;
 const R_IN = 76;
 const R_OUT = 117;
@@ -346,20 +348,20 @@ export function SternePopup(p: SternePopupProps): React.JSX.Element {
                 [side]: -6,
                 width: 70,
                 textAlign: 'center',
-                fontSize: 11,
+                fontSize: schmal ? 17 : 11,
                 color: v('text-2'),
                 lineHeight: 1.2,
                 pointerEvents: 'none',
             }}
         >
             {label}
-            <b style={{ display: 'block', fontSize: 17, color: v('text'), fontWeight: 600 }}>{value}</b>
+            <b style={{ display: 'block', fontSize: schmal ? 24 : 17, color: v('text'), fontWeight: 600 }}>{value}</b>
         </span>
     );
 
     return (
         <Frame
-            kind="STERNENHIMMEL"
+            kind={schmal && p.title.toUpperCase() === 'STERNENHIMMEL' ? 'LAMPE' : 'STERNENHIMMEL'}
             title={p.title}
             label={p.title}
             onClose={p.onClose}
@@ -390,6 +392,8 @@ export function SternePopup(p: SternePopupProps): React.JSX.Element {
                             width: SIZE,
                             height: SIZE,
                             justifySelf: schmal ? 'center' : undefined,
+                            // phone: smaller wheel, so all switches fit; at() maps the finger back
+                            zoom: schmal ? RAD_SCHMAL : undefined,
                             touchAction: 'none',
                             cursor: 'pointer',
                         }}

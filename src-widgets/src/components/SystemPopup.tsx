@@ -286,7 +286,7 @@ export function SystemPopup(p: {
                                         />
                                     </div>
                                     <small style={{ ...cell, display: 'block', fontSize: 10.5, color: MUTED }}>
-                                        {m.unten}
+                                        {schmal ? m.kurz : m.unten}
                                         {m.hinweis ? (
                                             <>
                                                 {' · '}

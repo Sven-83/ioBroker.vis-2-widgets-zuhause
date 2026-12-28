@@ -287,11 +287,14 @@ function Kalender({
     start,
     rueckkehr,
     now,
+    flach,
     onTag,
 }: {
     start: number;
     rueckkehr: number;
     now: number;
+    /** phone: lower days */
+    flach: boolean;
     onTag: (tag: number) => void;
 }): React.JSX.Element {
     const heute = tagesbeginn(now);
@@ -351,7 +354,7 @@ function Kalender({
                             disabled={tag < heute}
                             onClick={() => onTag(tag)}
                             style={{
-                                height: 40,
+                                height: flach ? 33 : 40,
                                 padding: 0,
                                 border: tag === heute && !rand ? `1px solid ${v('text-2')}` : 0,
                                 borderRadius: drin ? 0 : 11,
@@ -539,34 +542,43 @@ export function UrlaubPopup(p: UrlaubPopupProps): React.JSX.Element {
                     start={start}
                     rueckkehr={rueckkehr}
                     now={p.now}
+                    flach={schmal}
                     onTag={tag}
                 />
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 10, minWidth: 0 }}>
-                    <ZeitFeld
-                        titel="Start"
-                        wert={start}
-                        leer="Sofort"
-                        aktiv={feld === 'start' && !an}
-                        gesperrt={an}
-                        onWaehlen={() => setFeld('start')}
-                        onUhr={ms => setWahl(w => ({ ...w, start: ms }))}
-                        zusatz={
-                            aus && start ? (
-                                <Knopf
-                                    text="Sofort"
-                                    onClick={() => setWahl(w => ({ ...w, start: 0 }))}
-                                />
-                            ) : null
-                        }
-                    />
-                    <ZeitFeld
-                        titel="Rückkehr"
-                        wert={rueckkehr}
-                        leer="Tag wählen"
-                        aktiv={feld === 'rueckkehr' || an}
-                        onWaehlen={() => setFeld('rueckkehr')}
-                        onUhr={ms => setWahl(w => ({ ...w, rueckkehr: ms }))}
-                    />
+                    <div
+                        style={{
+                            display: schmal ? 'grid' : 'contents',
+                            gridTemplateColumns: 'repeat(2, minmax(0, 1fr))',
+                            gap: 10,
+                        }}
+                    >
+                        <ZeitFeld
+                            titel="Start"
+                            wert={start}
+                            leer="Sofort"
+                            aktiv={feld === 'start' && !an}
+                            gesperrt={an}
+                            onWaehlen={() => setFeld('start')}
+                            onUhr={ms => setWahl(w => ({ ...w, start: ms }))}
+                            zusatz={
+                                aus && start ? (
+                                    <Knopf
+                                        text="Sofort"
+                                        onClick={() => setWahl(w => ({ ...w, start: 0 }))}
+                                    />
+                                ) : null
+                            }
+                        />
+                        <ZeitFeld
+                            titel="Rückkehr"
+                            wert={rueckkehr}
+                            leer="Tag wählen"
+                            aktiv={feld === 'rueckkehr' || an}
+                            onWaehlen={() => setFeld('rueckkehr')}
+                            onUhr={ms => setWahl(w => ({ ...w, rueckkehr: ms }))}
+                        />
+                    </div>
                     <div
                         style={{
                             padding: '9px 12px',
@@ -574,7 +586,7 @@ export function UrlaubPopup(p: UrlaubPopupProps): React.JSX.Element {
                             background: v('sw-off-bg'),
                             fontSize: 13.5,
                             lineHeight: 1.45,
-                            minHeight: 78,
+                            minHeight: schmal ? 0 : 78,
                             boxSizing: 'border-box',
                         }}
                     >

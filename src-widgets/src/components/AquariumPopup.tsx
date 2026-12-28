@@ -55,7 +55,7 @@ function Reihe({ z, odd }: { z: Zeile; odd: boolean }): React.JSX.Element {
         <div
             style={{
                 display: 'grid',
-                gridTemplateColumns: schmal ? '18px 118px 1fr' : '18px 132px 1fr',
+                gridTemplateColumns: schmal ? '18px auto 1fr' : '18px 132px 1fr',
                 alignItems: 'center',
                 height: schmal ? 34 : 30,
                 padding: '0 8px',
@@ -71,6 +71,8 @@ function Reihe({ z, odd }: { z: Zeile; odd: boolean }): React.JSX.Element {
             <span
                 style={{
                     ...ellipsis,
+                    textAlign: schmal ? 'right' : undefined,
+                    paddingLeft: schmal ? 12 : undefined,
                     color: z.stufe === 'rot' ? v('warn-fg') : z.stufe === 'gelb' ? YELLOW : v('text-2'),
                 }}
                 title={z.text}

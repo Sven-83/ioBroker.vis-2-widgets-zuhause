@@ -320,6 +320,8 @@ const gb = (mb: number): string =>
     (mb / 1024).toLocaleString('de-DE', { minimumFractionDigits: 1, maximumFractionDigits: 1 });
 
 export interface Meter {
+    /** short second line for the phone */
+    kurz: string;
     titel: string;
     prozent: number;
     unten: string;
@@ -339,6 +341,7 @@ export function meters(h: Host | null): Meter[] {
             titel: 'Arbeitsspeicher',
             prozent: Math.round((belegt / h.ramGesamt) * 100),
             unten: `${gb(belegt)} von ${gb(h.ramGesamt)} GB belegt`,
+            kurz: `${gb(belegt)} / ${gb(h.ramGesamt)} GB`,
         };
         if (h.swap && h.swap.gesamt > 0) {
             const sp = Math.round((h.swap.belegt / h.swap.gesamt) * 100);
@@ -353,9 +356,10 @@ export function meters(h: Host | null): Meter[] {
     if (h.diskGroesse && h.diskFrei !== null) {
         const belegt = h.diskGroesse - h.diskFrei;
         out.push({
-            titel: 'Speicherkarte',
+            titel: 'Speicher',
             prozent: Math.round((belegt / h.diskGroesse) * 100),
             unten: `${gb(belegt)} von ${gb(h.diskGroesse)} GB · ${gb(h.diskFrei)} GB frei`,
+            kurz: `${gb(h.diskFrei)} GB frei`,
         });
     }
     if (h.cpu !== null) {
@@ -365,9 +369,9 @@ export function meters(h: Host | null): Meter[] {
         }
         if (h.uptimeS !== null) {
             const tage = Math.floor(h.uptimeS / 86_400);
-            teile.push(tage === 1 ? 'Pi läuft seit 1 Tag' : `Pi läuft seit ${tage} Tagen`);
+            teile.push(tage === 1 ? 'läuft seit 1 Tag' : `läuft seit ${tage} Tagen`);
         }
-        out.push({ titel: 'Prozessor', prozent: Math.round(h.cpu), unten: teile.join(' · ') });
+        out.push({ titel: 'Prozessor', prozent: Math.round(h.cpu), unten: teile.join(' · '), kurz: teile[0] ?? '' });
     }
     return out;
 }

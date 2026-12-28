@@ -319,13 +319,13 @@ describe('meters', () => {
             m.map(x => [x.titel, x.prozent]),
             [
                 ['Arbeitsspeicher', 57],
-                ['Speicherkarte', 39],
+                ['Speicher', 39],
                 ['Prozessor', 15],
             ],
         );
         assert.equal(m[0].hinweis, 'Swap 88 %');
         assert.equal(m[1].unten, '11,1 von 28,7 GB · 17,5 GB frei');
-        assert.equal(m[2].unten, 'Last 1,78 · Pi läuft seit 26 Tagen');
+        assert.equal(m[2].unten, 'Last 1,78 · läuft seit 26 Tagen');
     });
     it('leaves out what is missing', () => {
         assert.deepEqual(

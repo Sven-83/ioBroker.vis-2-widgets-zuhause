@@ -161,9 +161,12 @@ export function backSvg(m: Modell): string {
     return h;
 }
 
-function callouts(m: Modell): string {
+/** One callout: key, name, value, anchor x/y, optional bend */
+type C = [string, string, string, number, number, number?];
+
+/** Names and values of all devices of the drawing, left and right side */
+export function schilder(m: Modell): [C[], C[]] {
     const pumpDays = m.pumps.filter(p => p.days !== null).map(p => `${p.days} T`);
-    type C = [string, string, string, number, number, number?];
     const Lft: C[] = [
         ['luefter', 'Lüfter', m.fan.running ? `Stufe ${m.fan.level}` : m.text('luefter') || 'aus', 198, 85],
         ['skimmer', 'Skimmer', m.text('skimmer'), 268, 127],
@@ -180,6 +183,11 @@ function callouts(m: Modell): string {
         ['co2', 'CO₂', m.text('co2'), 460, 327],
         ['nachfuell', 'Nachfüllung', m.text('nachfuell'), 548, 430],
     ];
+    return [Lft, Rgt];
+}
+
+function callouts(m: Modell): string {
+    const [Lft, Rgt] = schilder(m);
     let h = '';
     const draw = (list: C[], left: boolean): void => {
         let y = 20;
@@ -219,8 +227,9 @@ function callouts(m: Modell): string {
  * Front layer (on top of the canvas): glass, lamp, skimmer, Doctor, fan, refill line, power strip, callouts.
  *
  * @param m model
+ * @param ohneSchilder true = without callouts
  */
-export function frontSvg(m: Modell): string {
+export function frontSvg(m: Modell, ohneSchilder = false): string {
     const { lit } = m;
     let h = `<defs><filter id="zbGlow2" x="-50%" y="-50%" width="200%" height="200%"><feGaussianBlur stdDeviation="4" result="b"/><feMerge><feMergeNode in="b"/><feMergeNode in="SourceGraphic"/></feMerge></filter>
     <linearGradient id="zbSpill" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#f2c14e" stop-opacity=".35"/><stop offset="1" stop-color="#f2c14e" stop-opacity="0"/></linearGradient>
@@ -277,7 +286,8 @@ export function frontSvg(m: Modell): string {
     h += `<path d="M190,212 V84" stroke="rgba(215,232,240,.35)" stroke-width="7" stroke-linecap="round"/><path d="M190,212 V84" stroke="rgba(255,255,255,.35)" stroke-width="1"/>
     <rect x="185" y="204" width="10" height="18" rx="3" fill="rgba(60,64,70,.85)" stroke="rgba(220,230,235,.5)"/><path d="M186.5 208 h7 M186.5 212 h7 M186.5 216 h7" stroke="rgba(200,210,215,.55)" stroke-width="1"/>`;
     h += strip(m);
-    h += callouts(m);
+    // folded phone: the names stand as a list below the drawing
+    h += ohneSchilder ? '' : callouts(m);
     h += `<g data-parts="1"></g>`;
     return h;
 }

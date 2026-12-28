@@ -5,6 +5,9 @@ import {
     ANSICHT_TYP,
     ansichtMeldung,
     ansichtVon,
+    ECKE_ZEILE,
+    eckePlatz,
+    eckeZeile,
     FRAGE_TYP,
     leseSchmal,
     SCHMAL_RAND,
@@ -55,6 +58,34 @@ describe('narrow mode view report', () => {
     it('sends its own type', () => {
         assert.deepEqual(ansichtMeldung('#Energie'), { typ: ANSICHT_TYP, ansicht: 'Energie' });
         assert.equal(leseSchmal(ansichtMeldung('#Energie')), undefined);
+    });
+});
+
+describe('corner with the clock (28.12.)', () => {
+    const msg = { typ: SCHMAL_TYP, an: true, sicht: [0, 0, 466, 640], massstab: 1 };
+    const rahmen = (ecke?: unknown): ReturnType<typeof schmalRahmen> =>
+        schmalRahmen(leseSchmal({ ...msg, ecke })!, [1357, 900]);
+
+    it('is optional, broken values are ignored', () => {
+        assert.deepEqual(rahmen([80, 154]).ecke, [70, 144]);
+        for (const e of [undefined, null, [80], [80, 0], [80, 'x'], [8, 100]]) {
+            assert.equal(rahmen(e).ecke, null);
+        }
+        assert.equal(rahmen([80, 154]).width, 446);
+    });
+
+    it('small rows beside it, high ones below, the rest untouched', () => {
+        assert.equal(eckeZeile(70, 40, 144), 'schmal');
+        assert.equal(eckeZeile(70, ECKE_ZEILE + 1, 144), 'runter');
+        assert.equal(eckeZeile(144, 400, 144), 'frei');
+    });
+
+    it('a dialog of fixed size goes where it stays larger', () => {
+        const neben = eckePlatz(rahmen([80, 154]), 320, 480);
+        assert.deepEqual([neben.width, neben.maxHeight, neben.top], [376, 620, 10]);
+        const drunter = eckePlatz(rahmen([80, 154]), 900, 500);
+        assert.deepEqual([drunter.width, drunter.maxHeight, drunter.top], [446, 476, 154]);
+        assert.deepEqual(eckePlatz(rahmen(), 900, 500), rahmen());
     });
 });
 

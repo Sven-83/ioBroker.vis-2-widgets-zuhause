@@ -56,6 +56,8 @@ export function schmalFrage(): { typ: string } {
 export interface SchmalLage {
     sicht: [number, number, number, number];
     massstab: number;
+    /** corner at the top right of the visible part taken by clock and signal (folded Duo): width, height in screen px */
+    ecke?: [number, number];
 }
 
 /** Position of a popup in narrow mode: left/top in page px, width/maxHeight in phone px, then scaled by zoom from the top left corner */
@@ -65,6 +67,8 @@ export interface SchmalRahmen {
     width: number;
     maxHeight: number;
     zoom: number;
+    /** the same corner seen from the top right of the popup, null = nothing in the way */
+    ecke: [number, number] | null;
 }
 
 /** Margin around the popup on the phone screen (screen px) */
@@ -100,7 +104,12 @@ export function leseSchmal(data: unknown): SchmalLage | null | undefined {
     if (!zahl(d.massstab) || d.massstab < MASSSTAB_MIN || d.massstab > MASSSTAB_MAX) {
         return null;
     }
-    return { sicht: [s[0], s[1], s[2], s[3]], massstab: d.massstab };
+    const lage: SchmalLage = { sicht: [s[0], s[1], s[2], s[3]], massstab: d.massstab };
+    const e = d.ecke;
+    if (Array.isArray(e) && e.length === 2 && e.every(zahl) && e[0] > 0 && e[1] > 0) {
+        lage.ecke = [e[0], e[1]];
+    }
+    return lage;
 }
 
 /**
@@ -123,5 +132,46 @@ export function schmalRahmen(lage: SchmalLage, seite: [number, number]): SchmalR
         width: Math.max(0, (x1 - x0) * s - 2 * SCHMAL_RAND),
         maxHeight: Math.max(0, (y1 - y0) * s - 2 * SCHMAL_RAND),
         zoom: 1 / s,
+        ecke:
+            lage.ecke && lage.ecke[0] > SCHMAL_RAND && lage.ecke[1] > SCHMAL_RAND
+                ? [lage.ecke[0] - SCHMAL_RAND, lage.ecke[1] - SCHMAL_RAND]
+                : null,
     };
+}
+
+/** Rows up to this height sit beside the corner, higher ones move below it (phone px) */
+export const ECKE_ZEILE = 90;
+
+/**
+ * What a row of the popup does about the corner: 'frei' = below it, 'schmal' = shorter, beside it,
+ * 'runter' = full width below it.
+ *
+ * @param oben top of the row, from the top of the popup
+ * @param hoehe height of the row
+ * @param ecke height of the corner
+ */
+export function eckeZeile(oben: number, hoehe: number, ecke: number): 'frei' | 'schmal' | 'runter' {
+    if (oben >= ecke) {
+        return 'frei';
+    }
+    return hoehe <= ECKE_ZEILE ? 'schmal' : 'runter';
+}
+
+/**
+ * Best place for a dialog of fixed size that cannot flow around the corner: beside it (full height) or
+ * below it (full width), whichever shows it larger.
+ *
+ * @param r position from schmalRahmen
+ * @param breite width of the dialog
+ * @param hoehe height of the dialog
+ */
+export function eckePlatz(r: SchmalRahmen, breite: number, hoehe: number): SchmalRahmen {
+    if (!r.ecke) {
+        return r;
+    }
+    const [b, h] = r.ecke;
+    const passt = (w: number, m: number): number => Math.min(1, w / breite, m / hoehe);
+    return passt(r.width, r.maxHeight - h) > passt(r.width - b, r.maxHeight)
+        ? { ...r, top: r.top + h * r.zoom, maxHeight: r.maxHeight - h, ecke: null }
+        : { ...r, width: r.width - b, ecke: null };
 }

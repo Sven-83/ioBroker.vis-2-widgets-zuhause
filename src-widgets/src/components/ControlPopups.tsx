@@ -21,7 +21,7 @@ import { fonts, v } from '../lib/theme';
 import { schmalRahmen } from '../lib/schmal';
 import { useEbene } from './Ebene';
 import { Icon } from './Icon';
-import { SchmalKontext, useFensterMeldung, useSchmal } from './Schmal';
+import { useEcke, SchmalKontext, useFensterMeldung, useSchmal } from './Schmal';
 
 /**
  * Timer that closes the popup; restart with the delay of the last input.
@@ -129,6 +129,7 @@ export function Frame({
     const schmal = useSchmal();
     const r = schmal ? schmalRahmen(schmal, [window.innerWidth, window.innerHeight]) : null;
     useFensterMeldung(!!r);
+    const dialog = useEcke(r?.ecke ?? null);
     // the tap that opened the popup still sends its click, which would hit whatever is now under the finger:
     // only clicks that started inside the popup count (detail 0 = keyboard)
     const begonnen = React.useRef(false);
@@ -148,7 +149,8 @@ export function Frame({
                 position: 'fixed',
                 inset: 0,
                 zIndex: 2000,
-                background: 'rgba(10,10,12,0.55)',
+                // phone: evenly dark, no tiles shining through beside the popup (28.12.)
+                background: r ? 'rgba(10,10,12,0.94)' : 'rgba(10,10,12,0.55)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',
@@ -157,6 +159,7 @@ export function Frame({
             }}
         >
             <div
+                ref={dialog}
                 role="dialog"
                 aria-label={label}
                 style={{
@@ -205,7 +208,7 @@ export function Frame({
                                   zIndex: 5,
                                   flex: 'none',
                                   margin: '-16px -16px 0',
-                                  padding: '16px 16px 8px',
+                                  padding: `16px ${16 + (r.ecke?.[0] ?? 0)}px 8px 16px`,
                                   background: v('card'),
                               }
                             : {}),
@@ -1040,11 +1043,14 @@ function HaubeButton(p: {
 }
 
 function HaubeLine({ label, children }: { label: string; children: React.ReactNode }): React.JSX.Element {
+    const schmal = React.useContext(SchmalKontext);
+    // phone: the buttons of a line share the whole width
+    const spalten = schmal ? React.Children.toArray(children).length : 5;
     return (
         <div style={{ display: 'grid', gridTemplateColumns: '52px 1fr', alignItems: 'center', gap: 10, minHeight: 52 }}>
             <span style={{ fontSize: 14, fontWeight: 600 }}>{label}</span>
             {/* five equal columns, so the buttons of all lines stand exactly below each other */}
-            <div style={{ display: 'grid', gridTemplateColumns: 'repeat(5, 1fr)', gap: 6 }}>{children}</div>
+            <div style={{ display: 'grid', gridTemplateColumns: `repeat(${spalten}, 1fr)`, gap: 6 }}>{children}</div>
         </div>
     );
 }

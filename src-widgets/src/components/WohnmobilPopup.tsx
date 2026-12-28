@@ -195,52 +195,66 @@ export function WohnmobilPopup(p: {
                     titel="AUFBAUBATTERIE"
                     style={schmal ? undefined : { gridRow: view.control ? '1 / 4' : '1 / 3' }}
                 >
-                    <div style={{ position: 'relative', width: RING, height: RING, margin: '0 auto 6px' }}>
-                        <svg
-                            viewBox={`0 0 ${RING} ${RING}`}
-                            width={RING}
-                            height={RING}
-                            fill="none"
-                            strokeWidth={12}
-                            aria-hidden
+                    <div style={schmal ? { display: 'flex', alignItems: 'center', gap: 16 } : { display: 'contents' }}>
+                        <div
+                            style={{
+                                position: 'relative',
+                                flex: 'none',
+                                width: RING,
+                                height: RING,
+                                margin: schmal ? 0 : '0 auto 6px',
+                                zoom: schmal ? 0.75 : undefined,
+                            }}
                         >
-                            <circle
-                                cx={RING / 2}
-                                cy={RING / 2}
-                                r={R}
-                                stroke="#3a3a40"
-                            />
-                            {view.soc > 0 ? (
+                            <svg
+                                viewBox={`0 0 ${RING} ${RING}`}
+                                width={RING}
+                                height={RING}
+                                fill="none"
+                                strokeWidth={12}
+                                aria-hidden
+                            >
                                 <circle
                                     cx={RING / 2}
                                     cy={RING / 2}
                                     r={R}
-                                    stroke={STAGE_COLOR[view.stage]}
-                                    strokeLinecap="round"
-                                    strokeDasharray={UMFANG}
-                                    strokeDashoffset={UMFANG * (gross ? 1 - Math.min(100, view.soc) / 100 : 1)}
-                                    transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
-                                    style={{ transition: p.motion ? `stroke-dashoffset 1.4s ${EASE}` : undefined }}
+                                    stroke="#3a3a40"
                                 />
-                            ) : null}
-                        </svg>
-                        <span
-                            style={{
-                                position: 'absolute',
-                                inset: 0,
-                                display: 'flex',
-                                alignItems: 'center',
-                                justifyContent: 'center',
-                                fontFamily: fonts.numbers,
-                                fontWeight: 600,
-                                fontSize: 32,
-                            }}
-                        >
-                            {Math.round(view.soc)} %
-                        </span>
+                                {view.soc > 0 ? (
+                                    <circle
+                                        cx={RING / 2}
+                                        cy={RING / 2}
+                                        r={R}
+                                        stroke={STAGE_COLOR[view.stage]}
+                                        strokeLinecap="round"
+                                        strokeDasharray={UMFANG}
+                                        strokeDashoffset={UMFANG * (gross ? 1 - Math.min(100, view.soc) / 100 : 1)}
+                                        transform={`rotate(-90 ${RING / 2} ${RING / 2})`}
+                                        style={{ transition: p.motion ? `stroke-dashoffset 1.4s ${EASE}` : undefined }}
+                                    />
+                                ) : null}
+                            </svg>
+                            <span
+                                style={{
+                                    position: 'absolute',
+                                    inset: 0,
+                                    display: 'flex',
+                                    alignItems: 'center',
+                                    justifyContent: 'center',
+                                    fontFamily: fonts.numbers,
+                                    fontWeight: 600,
+                                    fontSize: 32,
+                                }}
+                            >
+                                {Math.round(view.soc)} %
+                            </span>
+                        </div>
+                        <div style={schmal ? { flex: 1, minWidth: 0 } : { display: 'contents' }}>
+                            <Zeilen list={view.battery} />
+                        </div>
                     </div>
-                    <Zeilen list={view.battery} />
-                    <Zellen />
+                    {/* no values yet: on the phone the place is worth more */}
+                    {schmal ? null : <Zellen />}
                 </Karte>
                 <Karte titel="STROM">
                     <Zeilen

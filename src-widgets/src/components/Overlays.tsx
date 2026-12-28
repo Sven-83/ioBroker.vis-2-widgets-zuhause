@@ -5,7 +5,7 @@ import React from 'react';
 import { createPortal } from 'react-dom';
 
 import { pinKey } from '../lib/model';
-import { schmalRahmen } from '../lib/schmal';
+import { eckePlatz, schmalRahmen } from '../lib/schmal';
 import { fonts, v } from '../lib/theme';
 import { useEbene } from './Ebene';
 import { useFensterMeldung, useSchmal } from './Schmal';
@@ -27,7 +27,10 @@ function Backdrop({
     hoehe?: number;
 }): React.JSX.Element {
     const schmal = useSchmal();
-    const r = schmal ? schmalRahmen(schmal, [window.innerWidth, window.innerHeight]) : null;
+    // the PIN pad is about 320 × 480
+    const r = schmal
+        ? eckePlatz(schmalRahmen(schmal, [window.innerWidth, window.innerHeight]), breite ?? 320, hoehe ?? 480)
+        : null;
     useFensterMeldung(!!r);
     const k = r ? Math.min(1, breite ? r.width / breite : 1, hoehe ? r.maxHeight / hoehe : 1) : 1;
     return createPortal(
@@ -41,7 +44,7 @@ function Backdrop({
                 position: 'fixed',
                 inset: 0,
                 zIndex: 2000,
-                background: 'rgba(10,10,12,0.62)',
+                background: r ? 'rgba(10,10,12,0.94)' : 'rgba(10,10,12,0.62)',
                 display: 'flex',
                 alignItems: 'center',
                 justifyContent: 'center',

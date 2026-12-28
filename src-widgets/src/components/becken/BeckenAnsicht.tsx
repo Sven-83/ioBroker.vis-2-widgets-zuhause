@@ -55,7 +55,7 @@ import {
     vorlagenJson,
     windowsText,
 } from '../../lib/becken';
-import { backSvg, frontSvg, type Modell, PIPES, type Stufe } from './schnitt';
+import { backSvg, frontSvg, schilder, type Modell, PIPES, type Stufe } from './schnitt';
 import { schmalRahmen, type SchmalLage } from '../../lib/schmal';
 import { v } from '../../lib/theme';
 import { meldeEbene } from '../../lib/vis';
@@ -352,7 +352,7 @@ function ScrollBar({ target }: { target: React.RefObject<HTMLDivElement | null> 
 }
 
 /** width of the drawing; in narrow mode the side panel goes below it (one column) */
-const ZEICHNUNG_W = 730;
+const ZEICHNUNG_W = 510;
 
 /**
  * Tank view. In the narrow mode of the iPhone app (lib/schmal.ts) it sits in the visible part of the page,
@@ -741,8 +741,9 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                     className="lay"
                     viewBox="0 0 730 575"
                     onClick={this.onDrawingClick}
-                    dangerouslySetInnerHTML={{ __html: frontSvg(m) }}
+                    dangerouslySetInnerHTML={{ __html: frontSvg(m, schmal) }}
                 />
+                {schmal ? this.renderSchilder(m) : this.renderZurueck()}
                 {this.renderSide(m)}
                 {this.state.sheet ? this.renderSheet(m, this.state.sheet) : null}
             </div>
@@ -782,7 +783,7 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                     position: 'fixed',
                     inset: 0,
                     zIndex: 2000,
-                    background: 'rgba(10,10,12,0.7)',
+                    background: r ? 'rgba(10,10,12,0.94)' : 'rgba(10,10,12,0.7)',
                     display: 'flex',
                     alignItems: 'center',
                     justifyContent: 'center',
@@ -792,7 +793,7 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                     ref={this.schmalBox}
                     style={box}
                 >
-                    {r ? this.renderKopf() : null}
+                    {r ? this.renderKopf(r.ecke) : null}
                     <div
                         style={r ? { width: r.width, height: this.state.schmalH * s } : { width: W * s, height: H * s }}
                     >
@@ -808,14 +809,17 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
      * Narrow mode only: the same head as every other popup (Frame in ControlPopups: kind, title, ✕ at the top
      * right, Sven 17.12.2026) above the drawing; the head of the side bar is left out then.
      */
-    private renderKopf(): React.JSX.Element {
+    private renderKopf(ecke: [number, number] | null): React.JSX.Element {
         return (
             <div
                 style={{
                     display: 'flex',
-                    alignItems: 'center',
+                    alignItems: ecke ? 'flex-start' : 'center',
                     gap: 10,
-                    padding: '16px 16px 12px',
+                    // the drawing starts below the corner with the clock
+                    padding: `16px ${16 + (ecke?.[0] ?? 0)}px 12px 16px`,
+                    minHeight: ecke ? ecke[1] + 6 : undefined,
+                    boxSizing: 'border-box',
                     // the view scrolls, the head with "✕" stays (18.12.)
                     position: 'sticky',
                     top: 0,
@@ -849,6 +853,47 @@ class BeckenAnsichtKlasse extends React.Component<BeckenProps & { schmal: Schmal
                     ✕
                 </button>
             </div>
+        );
+    }
+
+    /** Folded phone: names and values as a list below the drawing, large enough to read and tap */
+    private renderSchilder(m: Modell): React.JSX.Element {
+        const [links, rechts] = schilder(m);
+        return (
+            <div className="schilder">
+                {[...links, ...rechts].map(([k, name, wert]) => {
+                    const stufe = m.stufe(k);
+                    return (
+                        <button
+                            key={k}
+                            type="button"
+                            className={stufe === 'rot' ? 'rot' : undefined}
+                            onClick={() => this.open(k)}
+                        >
+                            <span className={`led ${stufe}`} />
+                            <b>{name}</b>
+                            <span className="w">{wert}</span>
+                        </button>
+                    );
+                })}
+            </div>
+        );
+    }
+
+    /** Inside the iPhone app the clock covers the "✕" of the side bar: a second way out at the top left */
+    private renderZurueck(): React.JSX.Element | null {
+        if (window.parent === window) {
+            return null;
+        }
+        return (
+            <button
+                type="button"
+                className="zurueck"
+                aria-label="Zurück"
+                onClick={this.props.onClose}
+            >
+                ‹ Zurück
+            </button>
         );
     }
 

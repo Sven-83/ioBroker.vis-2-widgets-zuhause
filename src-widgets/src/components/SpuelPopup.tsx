@@ -90,16 +90,17 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
                 style={{ display: 'flex', gap: 6, marginTop: -8 }}
                 onPointerDown={() => restart(POPUP_IDLE_MS)}
             >
-                <Pill dot={phaseDot(p.phase) === 'ok' ? v('st-led') : v('warn-bd')}>{PHASE_TEXT[p.phase]}</Pill>
+                {schmal && p.phase === 'aus' ? null : (
+                    <Pill dot={phaseDot(p.phase) === 'ok' ? v('st-led') : v('warn-bd')}>{PHASE_TEXT[p.phase]}</Pill>
+                )}
                 {!offline && p.door ? <Pill dot="#77756e">Tür {p.door}</Pill> : null}
             </div>
 
             <div
                 style={{
                     display: 'grid',
-                    gridTemplateColumns: schmal ? '1fr' : '180px 1fr',
-                    justifyItems: schmal ? 'center' : undefined,
-                    gap: schmal ? 10 : 18,
+                    gridTemplateColumns: schmal ? '122px 1fr' : '180px 1fr',
+                    gap: schmal ? 14 : 18,
                     alignItems: 'center',
                     background: '#26262a',
                     border: `1px solid ${v('border')}`,
@@ -107,7 +108,7 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
                     padding: '12px 14px',
                 }}
             >
-                <div style={{ position: 'relative', width: 170, height: 170 }}>
+                <div style={{ position: 'relative', width: 170, height: 170, zoom: schmal ? 0.72 : undefined }}>
                     <svg
                         viewBox="0 0 140 140"
                         width={170}
@@ -146,8 +147,21 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
                             justifyContent: 'center',
                         }}
                     >
-                        <b style={{ fontSize: 36, fontWeight: 600, lineHeight: 1 }}>{p.ringText}</b>
-                        <small style={{ fontSize: 11.5, color: v('text-2'), marginTop: 4 }}>{p.ringSub}</small>
+                        <b
+                            style={{
+                                fontSize: 36,
+                                fontWeight: 600,
+                                lineHeight: 1,
+                                color: schmal && p.phase === 'aus' ? v('text-2') : undefined,
+                            }}
+                        >
+                            {p.ringText}
+                        </b>
+                        {schmal && p.phase === 'aus' ? null : (
+                            <small style={{ fontSize: schmal ? 15 : 11.5, color: v('text-2'), marginTop: 4 }}>
+                                {p.ringSub}
+                            </small>
+                        )}
                     </div>
                 </div>
                 <div
@@ -159,12 +173,15 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
                         minWidth: 0,
                     }}
                 >
-                    {p.rows.map(([label, value], i) => (
-                        <React.Fragment key={label || `row${i}`}>
-                            <span style={{ color: v('text-2'), fontSize: 13.5, alignSelf: 'center' }}>{label}</span>
-                            <b style={{ fontWeight: 600 }}>{value}</b>
-                        </React.Fragment>
-                    ))}
+                    {/* phone: the state is already in the ring or in the pill above */}
+                    {(schmal && !offline ? p.rows.filter(([label]) => label !== 'Zustand') : p.rows).map(
+                        ([label, value], i) => (
+                            <React.Fragment key={label || `row${i}`}>
+                                <span style={{ color: v('text-2'), fontSize: 13.5, alignSelf: 'center' }}>{label}</span>
+                                <b style={{ fontWeight: 600 }}>{value}</b>
+                            </React.Fragment>
+                        ),
+                    )}
                 </div>
             </div>
 
@@ -178,7 +195,7 @@ export function SpuelPopup(p: SpuelPopupProps): React.JSX.Element {
                             style={{
                                 minWidth: 0,
                                 overflow: 'hidden',
-                                height: schmal ? 92 : 108,
+                                height: schmal ? 84 : 108,
                                 borderRadius: 13,
                                 boxSizing: 'border-box',
                                 padding: '9px 10px',

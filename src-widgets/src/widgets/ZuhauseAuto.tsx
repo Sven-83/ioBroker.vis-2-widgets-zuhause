@@ -90,6 +90,8 @@ import { StateWatcher } from '../lib/watch';
 
 const W = 1050;
 const H = 575;
+/** most extra height of the evaluation card */
+const MEHR_MAX = 110;
 const STYLE_ID = 'zh-auto-styles';
 const FUEL = '#e8a33d';
 const FUEL_2 = '#b9c3d6';
@@ -346,6 +348,13 @@ const CSS = `
 .za.za-still .za-st{opacity:1;transform:none}
 .za.za-still .rumpf,.za.za-still .zieh{stroke-dashoffset:0}
 /* phone (components/SchmalSeite): the same cards below each other, small print a little bigger */
+.za-ev .za-auswertung{height:calc(305px + var(--mehr,0px))}
+.za-ev .za-drei{height:calc(250px + var(--mehr,0px))}
+.za-ev .za-drei .za-feld{display:flex;flex-direction:column}
+.za-ev .za-drei .za-feld>*{flex:none}
+.za-ev .za-drei .za-balken,.za-ev .za-drei .za-monate,.za-ev .za-drei .za-kurven{flex:1;height:auto;min-height:0;margin-top:24px}
+.za-ev .za-drei .za-kurven svg{position:absolute;inset:0}
+.za-ev .za-drei .za-leg{min-height:46px;align-content:flex-start}
 .zss .za{position:static;width:auto;height:auto;display:flex;flex-direction:column;gap:10px}
 .zss .za-karte{position:static;width:auto;height:auto;padding:14px}
 .zss .za-titel{font-size:15px;flex-wrap:wrap}
@@ -423,6 +432,8 @@ const TABS: { id: Tab; label: string }[] = [
 
 interface AutoState extends VisRxWidgetState {
     zaScale: number;
+    /** free height below the widget that the evaluation card may use (iPhone app; 0 on the tablet) */
+    zaMehr: number;
     zaNow: number;
     /** false until the first frame, so rings and bars grow from 0 */
     zaShown: boolean;
@@ -510,6 +521,7 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
         this.state = {
             ...this.state,
             zaScale: 1,
+            zaMehr: 0,
             zaNow: Date.now(),
             zaShown: false,
             zaTab: 'woche',
@@ -613,6 +625,17 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
         const s = Math.min(el.clientWidth / W, el.clientHeight / H);
         if (s > 0 && Number.isFinite(s) && Math.abs(s - this.state.zaScale) > 0.001) {
             this.setState({ zaScale: s });
+        }
+        // inside the app the page is higher than the widget: up to the lower edge, without scrolling the page
+        const frei = window.parent === window ? 0 : window.innerHeight - el.getBoundingClientRect().bottom - 10;
+        const mehr = s > 0 ? Math.max(0, Math.min(MEHR_MAX, Math.round(frei / s))) : 0;
+        if (mehr !== this.state.zaMehr) {
+            // VIS clips every widget at its own box
+            const rahmen = el.closest<HTMLElement>('.vis-widget');
+            if (rahmen) {
+                rahmen.style.overflow = mehr ? 'visible' : '';
+            }
+            this.setState({ zaMehr: mehr });
         }
     }
 
@@ -2034,12 +2057,24 @@ export default class ZuhauseAuto extends (window.visRxWidget as typeof VisRxWidg
             <div
                 ref={this.box}
                 onPointerDownCapture={this.touched}
-                style={{ position: 'relative', width: '100%', height: '100%', overflow: 'hidden' }}
+                style={{
+                    position: 'relative',
+                    width: '100%',
+                    height: '100%',
+                    overflow: this.state.zaMehr ? 'visible' : 'hidden',
+                }}
             >
                 <SchmalMelder onChange={this.onSchmal} />
                 <div
-                    className={['za', levelClass, motion ? '' : 'za-still'].filter(Boolean).join(' ')}
-                    style={{ transform: `scale(${this.state.zaScale})` }}
+                    className={['za', drive === 'ev' ? 'za-ev' : '', levelClass, motion ? '' : 'za-still']
+                        .filter(Boolean)
+                        .join(' ')}
+                    style={
+                        {
+                            transform: `scale(${this.state.zaScale})`,
+                            '--mehr': `${this.state.zaMehr}px`,
+                        } as React.CSSProperties
+                    }
                 >
                     {this.renderHead(name, color, warnings, lang)}
                     {drive === 'ev' ? (

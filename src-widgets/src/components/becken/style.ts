@@ -24,8 +24,17 @@ const CSS = `
 .zb .lead{stroke:rgba(236,233,225,.8);stroke-width:1.2;fill:none}
 .zb .lead-halo{stroke:rgba(10,10,14,.75);stroke-width:4;fill:none;stroke-linejoin:round}
 .zb .side{position:absolute;right:14px;top:14px;bottom:14px;width:290px;display:flex;flex-direction:column;gap:8px}
-.zb.schmal{width:730px;height:auto;min-height:575px;border-radius:18px;box-shadow:none}
-.zb.schmal .side{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;margin:575px 14px 14px}
+.zb.schmal{height:auto;min-height:575px;border-radius:18px;box-shadow:none}
+/* folded phone: only the tank (x 100-610 of the drawing), larger, then names, then the cards */
+.zb.schmal{width:510px}
+.zb.schmal svg.lay{left:-100px;top:-26px}
+.zb.schmal canvas.tank{left:70px;top:60px}
+.zb.schmal .side{position:relative;left:auto;right:auto;top:auto;bottom:auto;width:auto;margin:10px 14px 14px}
+.zb .schilder{display:grid;grid-template-columns:1fr 1fr;gap:7px;margin:552px 14px 0}
+.zb .schilder button{display:grid;grid-template-columns:auto 1fr;align-items:center;column-gap:8px;min-height:54px;padding:6px 12px;border-radius:12px;border:1px solid var(--zb-bd);background:rgba(43,43,47,.85);color:var(--zb-text);font:600 16px var(--zb-font);text-align:left;cursor:pointer}
+.zb .schilder button.rot{border-color:var(--zb-rot);background:rgba(80,20,24,.6)}
+.zb .schilder .w{grid-column:2;font-weight:500;font-size:14px;color:var(--zb-text2);overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.zb .zurueck{position:absolute;left:8px;top:8px;z-index:6;height:44px;padding:0 16px 0 12px;border-radius:12px;border:1px solid var(--zb-swbd);background:var(--zb-swbg);color:var(--zb-text);font:600 15px var(--zb-font);cursor:pointer}
 .zb.schmal .sheet{left:10px;right:10px;width:auto;bottom:auto;height:555px}
 .zb .head{display:flex;align-items:center;gap:10px}
 .zb .head .t{flex:1}.zb .head .k{font-size:10.5px;letter-spacing:.14em;color:var(--zb-text2);font-weight:600}.zb .head h2{margin:0;font-size:20px;font-weight:600}

@@ -258,7 +258,13 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
 
     // ---------------------------------------------------------------- lamps and groups
     const lamps = (
-        <div style={{ display: 'grid', gridTemplateColumns: `repeat(${p.lampen.length}, minmax(0, 1fr))`, gap: 8 }}>
+        <div
+            style={{
+                display: 'grid',
+                gridTemplateColumns: `repeat(${schmal ? 3 : p.lampen.length}, minmax(0, 1fr))`,
+                gap: 8,
+            }}
+        >
             {p.lampen.map(l => (
                 <button
                     key={l.key}
@@ -269,7 +275,7 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                     disabled={!l.online || l.pending}
                     onClick={() => p.onSwitch([l.key], !l.on)}
                     style={btn(l.on, {
-                        height: 84,
+                        height: schmal ? 76 : 84,
                         borderRadius: 13,
                         fontSize: 12.5,
                         display: 'flex',
@@ -452,7 +458,8 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                 style={{
                     flex: 1,
                     minWidth: 0,
-                    height: 160,
+                    // phone: as high as the runs, the popup itself scrolls
+                    height: schmal ? undefined : 160,
                     overflowY: 'auto',
                     overscrollBehavior: 'contain',
                     scrollbarWidth: 'thin',
@@ -784,7 +791,7 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
                 {lamps}
                 {groupRow}
                 <div style={{ height: 1, background: v('border'), margin: '8px 0 7px' }} />
-                <div style={{ position: 'relative', height: schmal && (group || edit) ? undefined : 262 }}>
+                <div style={{ position: 'relative', height: schmal ? undefined : 262 }}>
                     <div
                         style={{
                             display: schmal && (group || edit) ? 'none' : 'grid',
