@@ -560,7 +560,9 @@ export default class ZuhauseEtagenPanel extends (window.visRxWidget as typeof Vi
         const groups = securityGroups(devices, val);
         const contacts = groups.find(g => g.key === 'kontakte');
         const armed = d.oidAlarm ? isOn(val(d.oidAlarm)) : undefined;
-        const openNames = (contacts?.active || []).map(x => x.name || roomName(x.raum, this.state.zhRooms));
+        const openNames = (contacts?.active || []).map(
+            x => (x.name || roomName(x.raum, this.state.zhRooms)) + (contacts?.tilted.includes(x) ? ' (gekippt)' : ''),
+        );
         const noSignal: string[] = [];
         const weak: string[] = [];
         for (const x of devices) {

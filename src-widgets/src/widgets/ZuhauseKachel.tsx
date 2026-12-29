@@ -10,6 +10,7 @@ import React from 'react';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
+import { FensterBild } from '../components/FensterBild';
 import { Icon } from '../components/Icon';
 import { IconPicker } from '../components/IconPicker';
 import { KreisRing } from '../components/KreisRing';
@@ -48,6 +49,7 @@ const LONG_PRESS_MS = 500;
 const ID_FIELDS = [
     'oid',
     'oidSchreiben',
+    'oidGekippt',
     'oidAlarm',
     'oidHinweis',
     'badgeSchloss',
@@ -82,6 +84,8 @@ interface KachelRxData {
     anWerte: string;
     label: string;
     labelWarnung: string;
+    oidGekippt: string;
+    labelGekippt: string;
     warnBei: boolean;
     icon: string;
     iconAuto: boolean;
@@ -209,6 +213,19 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                             type: 'checkbox',
                             label: 'warn_at_true',
                             tooltip: 'warn_at_true_tip',
+                            hidden: typeIs('status-warnung'),
+                        },
+                        {
+                            name: 'oidGekippt',
+                            type: 'id',
+                            label: 'oid_tilted',
+                            tooltip: 'oid_tilted_tip',
+                            hidden: typeIs('status-warnung'),
+                        },
+                        {
+                            name: 'labelGekippt',
+                            type: 'text',
+                            label: 'label_tilted',
                             hidden: typeIs('status-warnung'),
                         },
                         {
@@ -658,6 +675,12 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         return kreiseLaufen(this.kreise());
     }
 
+    /** warning only because of tilted windows */
+    private get gekippt(): boolean {
+        const d = this.state.rxData;
+        return isWarning(asTileType(d.typ), this.on, !!d.warnBei) && !!d.oidGekippt && isOn(this.val(d.oidGekippt));
+    }
+
     private renderIcon(animate: boolean, garageAnimate: boolean): React.JSX.Element {
         const d = this.state.rxData;
         const kreise = this.kreise();
@@ -688,6 +711,17 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
             );
         }
         const auto = d.iconAuto !== false;
+        if (auto && name === 'fenster') {
+            const warn = isWarning(asTileType(d.typ), this.on, !!d.warnBei);
+            return (
+                <FensterBild
+                    zustand={this.gekippt ? 'gekippt' : warn ? 'offen' : 'zu'}
+                    size={30}
+                    animate={animate && warn}
+                    luft
+                />
+            );
+        }
         return (
             <Icon
                 name={name}
@@ -719,7 +753,9 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         const motion = motionAllowed(levelClass) && d.animation !== 'keine';
         const klasse = d.geraeteklasse || 'geraet';
 
-        const label = alarm ? d.alarmText || 'ALARM' : warn ? d.labelWarnung || d.label : d.label;
+        const gekippt = this.gekippt;
+        const warnLabel = (gekippt && d.labelGekippt) || d.labelWarnung || d.label;
+        const label = alarm ? d.alarmText || 'ALARM' : warn ? warnLabel : d.label;
         const clickable = !this.props.editMode && (tapAction(typ, on) !== 'none' || !!d.popupView || !!d.sprungMenue);
         const isStatusType = typ === 'status' || typ === 'status-warnung' || (typ === 'status-aus' && !on);
         const dots: string[] = [];
@@ -740,6 +776,8 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                         <Tile
                             look={look}
                             label={label || ''}
+                            // "Fenster gekippt" does not fit in the normal size
+                            labelSize={gekippt && !alarm && warnLabel.length > 13 ? 11.5 : undefined}
                             icon={this.renderIcon(motion && (isActive(look) || alarm), motion)}
                             clickable={clickable}
                             toggle={typ === 'schalter' || typ === 'schalter-pin'}

@@ -6,6 +6,7 @@ import React from 'react';
 
 import type { DeviceType, PinLook, PinState } from '../lib/plan';
 import { fonts, v } from '../lib/theme';
+import { FensterBild } from './FensterBild';
 import { Icon } from './Icon';
 
 const LOOKS: Record<PinLook, React.CSSProperties> = {
@@ -205,13 +206,22 @@ export function Pin(p: PinProps): React.JSX.Element {
                 </span>
             ) : null}
             <span style={{ position: 'relative', display: 'flex' }}>
-                <Icon
-                    name={icon.name}
-                    on={icon.on}
-                    animate={p.motion && p.state.animate}
-                    size={iconSize}
-                    strokeWidth={1.8}
-                />
+                {p.state.fenster ? (
+                    <FensterBild
+                        zustand={p.state.fenster}
+                        size={Math.round(size * 0.77)}
+                        animate={p.motion && p.state.animate}
+                        klein
+                    />
+                ) : (
+                    <Icon
+                        name={icon.name}
+                        on={icon.on}
+                        animate={p.motion && p.state.animate}
+                        size={iconSize}
+                        strokeWidth={1.8}
+                    />
+                )}
             </span>
             {p.state.label ? (
                 <span

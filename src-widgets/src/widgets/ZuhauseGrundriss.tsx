@@ -545,7 +545,9 @@ export default class ZuhauseGrundriss extends (window.visRxWidget as typeof VisR
                                     left={ox + (dev.x - vb.x) * s}
                                     top={oy + (dev.y - vb.y) * s}
                                     scale={pinScale}
-                                    ariaLabel={`${name}${st.label ? ` ${st.label}` : ''}`}
+                                    ariaLabel={[name, st.label, st.fenster === 'zu' ? '' : st.fenster]
+                                        .filter(Boolean)
+                                        .join(' ')}
                                     clickable={clickable}
                                     noReception={diag.noReception}
                                     lowBattery={diag.lowBattery}

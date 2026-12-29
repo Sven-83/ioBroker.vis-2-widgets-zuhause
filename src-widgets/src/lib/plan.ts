@@ -52,6 +52,10 @@ export interface PlanDevice {
     oidRauch?: string;
     /** smoke detector: driven as siren by the alarm adapter */
     oidSirene?: string;
+    /** window: contact at the bottom of the same sash (oid = top); only the top open = tilted */
+    oidUnten?: string;
+    oidEmpfangUnten?: string;
+    oidBatterieUnten?: string;
     oidEmpfang?: string;
     empfangGrenze?: number;
     oidBatterie?: string;
@@ -123,6 +127,9 @@ export function deviceOids(d: PlanDevice): string[] {
         d.oidFaehrt,
         d.oidRauch,
         d.oidSirene,
+        d.oidUnten,
+        d.oidEmpfangUnten,
+        d.oidBatterieUnten,
         d.oidEmpfang,
         d.oidBatterie,
         ...scriptOids(d),
@@ -267,6 +274,36 @@ export function blindMoving(d: PlanDevice, val: ValueOf): boolean {
     return !!id && isOn(val(id));
 }
 
+export type FensterZustand = 'zu' | 'gekippt' | 'offen';
+
+/**
+ * Window with a contact at the top and one at the bottom: only the top open = tilted. Without a bottom contact,
+ * or while that one is unknown or silent, an open window counts as open (never play it down).
+ */
+export function fensterZustand(d: PlanDevice, val: ValueOf): FensterZustand {
+    const open = (oid: string | undefined): boolean => {
+        const x = val(oid);
+        return d.invertieren ? !isOn(x) : isOn(x);
+    };
+    const oben = open(d.oid);
+    if (d.typ !== 'fenster' || !d.oidUnten) {
+        return oben ? 'offen' : 'zu';
+    }
+    const roh = val(d.oidUnten);
+    const unbekannt = roh === undefined || roh === null || roh === '';
+    if (!unbekannt && open(d.oidUnten)) {
+        return 'offen';
+    }
+    if (!oben) {
+        return 'zu';
+    }
+    return unbekannt || untenStumm(d, val) ? 'offen' : 'gekippt';
+}
+
+function untenStumm(d: PlanDevice, val: ValueOf): boolean {
+    return !!d.oidEmpfangUnten && noReception(val(d.oidEmpfangUnten), Number(d.empfangGrenze) || 0);
+}
+
 /** Light, socket, device: on; contact: open; detector: triggered */
 export function deviceOn(d: PlanDevice, val: ValueOf): boolean {
     switch (d.typ) {
@@ -275,6 +312,7 @@ export function deviceOn(d: PlanDevice, val: ValueOf): boolean {
         case 'rollo':
             return blindPosition(d, val) > 0;
         case 'fenster':
+            return fensterZustand(d, val) !== 'zu';
         case 'tuer':
         case 'tor':
             return d.invertieren ? !isOn(val(d.oid)) : isOn(val(d.oid));
@@ -300,6 +338,8 @@ export interface PinState {
     animate: boolean;
     /** smoke detector: green LED flashes every 4 s while ok */
     led?: boolean;
+    /** window: closed, tilted or open */
+    fenster?: FensterZustand;
     /** text of the alarm state (RAUCH / ALARM / BRUCH / WASSER) */
     alarmText?: string;
 }
@@ -362,6 +402,7 @@ function reportedState(d: PlanDevice, val: ValueOf, lang: string): PinState {
             };
         }
         case 'fenster':
+            return { look: on ? 'warn' : 'ok', icon, label: '', animate: on, fenster: fensterZustand(d, val) };
         case 'tuer':
         case 'tor':
             return { look: on ? 'warn' : 'ok', icon, label: '', animate: on };
@@ -433,9 +474,11 @@ const BATTERY_TYPES = new Set<DeviceType>([
 
 export function diagnosis(d: PlanDevice, val: ValueOf): Diagnosis {
     return {
-        noReception: !!d.oidEmpfang && noReception(val(d.oidEmpfang), Number(d.empfangGrenze) || 0),
+        noReception:
+            (!!d.oidEmpfang && noReception(val(d.oidEmpfang), Number(d.empfangGrenze) || 0)) || untenStumm(d, val),
         lowBattery:
-            BATTERY_TYPES.has(d.typ) && !!d.oidBatterie && lowBattery(val(d.oidBatterie), d.batterieGrenze ?? 20),
+            BATTERY_TYPES.has(d.typ) &&
+            [d.oidBatterie, d.oidBatterieUnten].some(id => !!id && lowBattery(val(id), d.batterieGrenze ?? 20)),
     };
 }
 
@@ -735,6 +778,8 @@ export interface SecurityGroup {
     label: string;
     total: number;
     active: PlanDevice[];
+    /** the active windows that are only tilted */
+    tilted: PlanDevice[];
     /** without reception, last value harmless: state unknown */
     silent: PlanDevice[];
 }
@@ -757,10 +802,16 @@ export function securityGroups(devices: PlanDevice[], val: ValueOf): SecurityGro
                 label: def.label,
                 total: all.length,
                 active: all.filter(d => deviceOn(d, val)),
+                tilted: all.filter(d => fensterZustand(d, val) === 'gekippt'),
                 silent: all.filter(d => isSilent(d, val)),
             };
         })
         .filter(g => g.total > 0);
+}
+
+/** "2 offen, 1 gekippt" */
+function contactsText(open: number, tilted: number): string {
+    return [open ? `${open} offen` : '', tilted ? `${tilted} gekippt` : ''].filter(Boolean).join(', ');
 }
 
 /** Text of a security group: "alle zu", "1 offen", "1 meldet sich nicht", "1 offen · 2 melden sich nicht" */
@@ -773,7 +824,7 @@ export function securityText(g: SecurityGroup): string {
     }
     const active =
         g.key === 'kontakte'
-            ? `${g.active.length} offen`
+            ? contactsText(g.active.length - g.tilted.length, g.tilted.length)
             : g.key === 'bewegung'
               ? `${g.active.length} aktiv`
               : 'AUSGELÖST';

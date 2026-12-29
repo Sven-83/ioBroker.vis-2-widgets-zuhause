@@ -137,6 +137,25 @@ ${face('Zuhause Barlow Condensed', 600, condensed600)}
 .zh-rollo-pfeil-auf{display:inline-block;animation:zh-rollo-auf .8s ease-in-out infinite}
 .zh-rollo-faehrt{animation:zh-ray 1.2s ease-in-out infinite}
 .zh-rollo-punkt{animation:zh-ray 1.2s ease-in-out infinite}
+.zh-f3{display:block;position:relative;flex:none;width:1em;height:1em}
+.zh-f3-raum{position:absolute;inset:-.05em .11em;perspective:2.6em}
+.zh-f3-dreh{position:absolute;inset:0;transform-style:preserve-3d}
+.zh-f3-rahmen,.zh-f3-fluegel{position:absolute;box-sizing:border-box}
+.zh-f3-rahmen{inset:0;border:.075em solid currentColor;border-radius:.07em;background:linear-gradient(#050a12,#1b2f49)}
+.zh-f3-fluegel{inset:.03em;border:.085em solid currentColor;border-radius:.05em;background:linear-gradient(125deg,rgba(190,225,255,.62),rgba(120,170,220,.22) 46%,rgba(210,235,255,.5) 50%,rgba(120,170,220,.2) 56%)}
+.zh-f3-fluegel:after{content:'';position:absolute;right:.05em;top:44%;width:.055em;height:.17em;border-radius:.03em;background:currentColor}
+.zh-f3-gekippt .zh-f3-dreh{transform:rotateX(-14deg) rotateY(-40deg) scale(1.06)}
+.zh-f3-gekippt.zh-f3-klein .zh-f3-dreh{transform:translateX(.03em) rotateX(-14deg) rotateY(-40deg) scale(.9)}
+.zh-f3-gekippt .zh-f3-fluegel{transform-origin:50% 100%;transform:translateZ(.03em) rotateX(-26deg);background:linear-gradient(125deg,rgba(190,225,255,.72),rgba(120,170,220,.4) 46%,rgba(225,242,255,.72) 50%,rgba(120,170,220,.38) 56%)}
+.zh-f3-gekippt .zh-f3-fluegel:after{width:.16em;height:.055em;right:.03em;top:46%}
+.zh-f3-offen .zh-f3-fluegel{transform-origin:0 50%;transform:rotateY(-57deg)}
+@keyframes zh-f3-gekippt{0%,100%{transform:translateZ(.03em) rotateX(-20deg)}50%{transform:translateZ(.03em) rotateX(-31deg)}}
+@keyframes zh-f3-offen{0%,100%{transform:rotateY(-48deg)}50%{transform:rotateY(-66deg)}}
+.zh-a-f3-gekippt{animation:zh-f3-gekippt 6s ease-in-out infinite}
+.zh-a-f3-offen{animation:zh-f3-offen 6s ease-in-out infinite}
+.zh-f3-luft{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#9fd0ff;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
+@keyframes zh-f3-luft{0%{transform:translate(0,0);opacity:0}30%,60%{opacity:1}100%{transform:translate(var(--zh-x),var(--zh-y));opacity:0}}
+.zh-a-f3-luft{animation:zh-f3-luft 4s ease-in-out infinite}
 .zh-dezent [class*="zh-a-"],.zh-dezent.zh-a-warn{animation-duration:6s!important;opacity:.85}
 .zh-still [class*="zh-a-"],.zh-still.zh-a-warn,.zh-still .zh-alarm-layer{animation:none!important}
 .zh-tile:focus-visible,.zh-btn:focus-visible{outline:2px solid ${TOKENS['sw-on']};outline-offset:2px}

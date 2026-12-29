@@ -15,6 +15,7 @@ import {
     deviceGlow,
     deviceOids,
     deviceOn,
+    fensterZustand,
     diagnosis,
     longPressPopup,
     maintenanceText,
@@ -334,6 +335,54 @@ describe('sensor without reception', () => {
         assert.equal(text({ e1: false }), '1 meldet sich nicht');
         assert.equal(text({ e1: false, e2: false }), '2 melden sich nicht');
         assert.equal(text({ f3: true, e1: false }), '1 offen · 1 meldet sich nicht');
+    });
+});
+
+describe('window with a contact at the top and at the bottom', () => {
+    const f = dev({ typ: 'fenster', oid: 'o', oidUnten: 'u', oidEmpfangUnten: 'eu', oidBatterieUnten: 'bu' });
+    const z = (v: Record<string, unknown>, d = f): string => fensterZustand(d, values({ eu: true, ...v }));
+    it('closed, tilted, open', () => {
+        assert.equal(z({ o: false, u: false }), 'zu');
+        assert.equal(z({ o: true, u: false }), 'gekippt');
+        assert.equal(z({ o: true, u: true }), 'offen');
+    });
+    it('is never played down: bottom unknown, silent or open alone counts as open', () => {
+        assert.equal(z({ o: true }), 'offen');
+        assert.equal(z({ o: true, u: null }), 'offen');
+        assert.equal(z({ o: true, u: false, eu: false }), 'offen');
+        assert.equal(z({ o: false, u: true }), 'offen');
+        assert.equal(z({ o: false }), 'zu');
+    });
+    it('without a second contact only closed or open', () => {
+        const alt = dev({ typ: 'fenster', oid: 'o' });
+        assert.equal(z({ o: true, u: false }, alt), 'offen');
+        assert.equal(z({ o: false }, alt), 'zu');
+    });
+    it('inverted contacts', () => {
+        const inv = { ...f, invertieren: true };
+        assert.equal(z({ o: false, u: true }, inv), 'gekippt');
+        assert.equal(z({ o: true, u: true }, inv), 'zu');
+        assert.equal(z({ o: false, u: false }, inv), 'offen');
+    });
+    it('pin warns when tilted and carries the state, doors do not', () => {
+        const p = pinState(f, values({ o: true, u: false, eu: true }), 'de');
+        assert.deepEqual([p.look, p.fenster, p.animate], ['warn', 'gekippt', true]);
+        assert.equal(pinState(dev({ typ: 'tuer', oid: 'o' }), values({ o: true }), 'de').fenster, undefined);
+    });
+    it('subscribes and diagnoses the bottom contact', () => {
+        assert.deepEqual(deviceOids(f).sort(), ['bu', 'eu', 'o', 'u']);
+        assert.deepEqual(diagnosis(f, values({ eu: false, bu: 5 })), { noReception: true, lowBattery: true });
+        assert.deepEqual(diagnosis(f, values({ eu: true, bu: 80 })), { noReception: false, lowBattery: false });
+        assert.equal(isSilent(f, values({ o: false, u: false, eu: false })), true);
+    });
+    it('text of the group', () => {
+        const ds = [1, 2, 3].map(i => dev({ typ: 'fenster', oid: `o${i}`, oidUnten: `u${i}` }));
+        const text = (v: Record<string, unknown>): string =>
+            securityText(securityGroups(ds, values({ u1: false, u2: false, u3: false, ...v }))[0]);
+        assert.equal(text({}), 'alle zu');
+        assert.equal(text({ o1: true }), '1 gekippt');
+        assert.equal(text({ o1: true, u1: true }), '1 offen');
+        assert.equal(text({ o1: true, u1: true, o2: true, o3: true }), '1 offen, 2 gekippt');
     });
 });
 

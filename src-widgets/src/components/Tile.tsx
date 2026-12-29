@@ -21,6 +21,8 @@ const LOOK_STYLE: Record<TileLook, React.CSSProperties> = {
 export interface TileProps {
     look: TileLook;
     label: string;
+    /** font size of the label, default 13 */
+    labelSize?: number;
     icon: React.ReactNode;
     /** the tile reacts to taps (cursor, role button) */
     clickable: boolean;
@@ -215,6 +217,7 @@ export function Tile(p: TileProps): React.JSX.Element {
                         textOverflow: 'ellipsis',
                         whiteSpace: 'nowrap',
                         lineHeight: 1.1,
+                        fontSize: p.labelSize,
                         letterSpacing: p.alarm ? '0.06em' : undefined,
                     }}
                 >
