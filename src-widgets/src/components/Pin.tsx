@@ -4,11 +4,12 @@
  */
 import React from 'react';
 
-import type { DeviceType, PinLook, PinState } from '../lib/plan';
+import type { DeviceType, Kontakt, PinLook, PinState } from '../lib/plan';
 import { fonts, v } from '../lib/theme';
 import { FensterBild } from './FensterBild';
 import { Icon } from './Icon';
 import { MelderBild } from './MelderBild';
+import { SymbolBild, Zeichen } from './SymbolBild';
 
 const LOOKS: Record<PinLook, React.CSSProperties> = {
     on: {
@@ -68,44 +69,6 @@ export function pinIcon(typ: DeviceType, on: boolean, own?: string): { name: str
     }
 }
 
-const WLAN_OFF = 'M2 8.5a15 15 0 0 1 20 0 M5 12a10 10 0 0 1 14 0 M8.5 15.5a5 5 0 0 1 7 0 M12 19h.01 M3 3l18 18';
-const BATTERY_LOW = 'M3 7h15v10H3z M18 10h2.5v4H18 M6 10v4';
-
-function Badge({ d, side }: { d: string; side: 'right' | 'left' }): React.JSX.Element {
-    return (
-        <span
-            style={{
-                position: 'absolute',
-                [side]: -9,
-                bottom: -9,
-                width: 18,
-                height: 18,
-                boxSizing: 'border-box',
-                borderRadius: '50%',
-                background: v('warn-bd'),
-                border: '2px solid #1d1d20',
-                display: 'flex',
-                alignItems: 'center',
-                justifyContent: 'center',
-            }}
-        >
-            <svg
-                viewBox="0 0 24 24"
-                width={10}
-                height={10}
-                fill="none"
-                stroke="#fff"
-                strokeWidth={2.8}
-                strokeLinecap="round"
-                strokeLinejoin="round"
-                aria-hidden
-            >
-                <path d={d} />
-            </svg>
-        </span>
-    );
-}
-
 export interface PinProps {
     typ: DeviceType;
     state: PinState;
@@ -116,8 +79,8 @@ export interface PinProps {
     scale: number;
     ariaLabel: string;
     clickable: boolean;
-    noReception: boolean;
-    lowBattery: boolean;
+    funk: Kontakt[];
+    akku: Kontakt[];
     pending: boolean;
     unconfirmed: boolean;
     motion: boolean;
@@ -134,6 +97,7 @@ export function Pin(p: PinProps): React.JSX.Element {
         p.state.alarmText === 'ALARM' && p.typ === 'rauchmelder'
             ? { name: 'sirene', on: true }
             : pinIcon(p.typ, p.on, p.ownIcon);
+    const stumm = p.funk.length > 0 && !['warn', 'alarm', 'active', 'water'].includes(p.state.look);
     // the cracked pane shows the state by itself, no flashing behind it
     const flash = p.state.scheibe ? undefined : FLASH[p.state.look];
     const iconSize = Math.round(size * (p.typ === 'lampe' || p.typ === 'dimmer' ? 0.6 : 0.58));
@@ -214,19 +178,39 @@ export function Pin(p: PinProps): React.JSX.Element {
                         size={Math.round(size * 0.77)}
                         animate={p.motion && p.state.animate}
                         klein
+                        stumm={stumm}
                     />
                 ) : p.state.scheibe ? (
                     <MelderBild
                         zustand={p.state.scheibe}
                         size={Math.round(size * 0.77)}
                         animate={p.motion && p.state.animate}
-                        stumm={p.state.look === 'off'}
+                        stumm={stumm}
+                        rechts={p.akku.length > 0}
+                    />
+                ) : p.typ === 'tuer' ? (
+                    <FensterBild
+                        zustand={p.on ? 'offen' : 'zu'}
+                        size={Math.round(size * 0.77)}
+                        animate={p.motion && p.state.animate}
+                        klein
+                        holz
+                        stumm={stumm}
+                    />
+                ) : p.state.symbol ? (
+                    <SymbolBild
+                        bild={p.state.symbol}
+                        size={Math.round(size * 0.77)}
+                        animate={p.motion}
+                        stumm={stumm}
                     />
                 ) : (
                     <Icon
                         name={icon.name}
                         on={icon.on}
                         animate={p.motion && p.state.animate}
+                        dimmer={p.typ === 'dimmer' ? parseFloat(p.state.label) || (icon.on ? 100 : 0) : undefined}
+                        offen={p.state.shade !== undefined ? 100 - p.state.shade : undefined}
                         size={iconSize}
                         strokeWidth={1.8}
                     />
@@ -265,18 +249,20 @@ export function Pin(p: PinProps): React.JSX.Element {
                     }}
                 />
             ) : null}
-            {p.noReception ? (
-                <Badge
-                    d={WLAN_OFF}
-                    side="right"
+            {p.funk.map(k => (
+                <Zeichen
+                    key={`f${k}`}
+                    art="funk"
+                    oben={k === 'oben'}
                 />
-            ) : null}
-            {p.lowBattery ? (
-                <Badge
-                    d={BATTERY_LOW}
-                    side={p.noReception ? 'left' : 'right'}
+            ))}
+            {p.akku.map(k => (
+                <Zeichen
+                    key={`a${k}`}
+                    art="akku"
+                    oben={k === 'oben'}
                 />
-            ) : null}
+            ))}
         </div>
     );
 }

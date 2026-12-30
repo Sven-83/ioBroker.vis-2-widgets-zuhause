@@ -16,6 +16,7 @@ import {
     deviceOids,
     deviceOn,
     fensterZustand,
+    kontaktText,
     diagnosis,
     longPressPopup,
     maintenanceText,
@@ -118,6 +119,7 @@ describe('pin states', () => {
     it('detectors and values', () => {
         assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: true }), 'de').look, 'alarm');
         assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: true }), 'de').scheibe, 'riss');
+        assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: true }), 'de').alarmText, 'ERSCHÜTTERT');
         assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: false }), 'de').scheibe, 'ruhig');
         assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: false }), 'de').look, 'neutral');
         assert.equal(pinState(dev({ typ: 'bewegung' }), values({ a: true }), 'de').look, 'active');
@@ -144,10 +146,14 @@ describe('diagnosis', () => {
         assert.deepEqual(diagnosis(dev({ typ: 'lampe', oidEmpfang: 'e', oidBatterie: 'b' }), v), {
             noReception: true,
             lowBattery: false,
+            funk: ['unten'],
+            akku: [],
         });
         assert.deepEqual(diagnosis(dev({ typ: 'fenster', oidBatterie: 'b' }), v), {
             noReception: false,
             lowBattery: true,
+            funk: [],
+            akku: ['unten'],
         });
     });
     it('maintenance text', () => {
@@ -374,8 +380,52 @@ describe('window with a contact at the top and at the bottom', () => {
     });
     it('subscribes and diagnoses the bottom contact', () => {
         assert.deepEqual(deviceOids(f).sort(), ['bu', 'eu', 'o', 'u']);
-        assert.deepEqual(diagnosis(f, values({ eu: false, bu: 5 })), { noReception: true, lowBattery: true });
-        assert.deepEqual(diagnosis(f, values({ eu: true, bu: 80 })), { noReception: false, lowBattery: false });
+        assert.deepEqual(diagnosis(f, values({ eu: false, bu: 5 })), {
+            noReception: true,
+            lowBattery: true,
+            funk: ['unten'],
+            akku: ['unten'],
+        });
+    });
+    it('tells which contact is silent or weak', () => {
+        const g = { ...f, oidEmpfang: 'eo', oidBatterie: 'bo' };
+        const t = (v: Record<string, unknown>, d: PlanDevice = g): string[] => {
+            const x = diagnosis(d, values({ eo: true, eu: true, bo: 90, bu: 90, ...v }));
+            return [kontaktText(d, x.funk), kontaktText(d, x.akku)];
+        };
+        assert.deepEqual(t({}), ['', '']);
+        assert.deepEqual(t({ eo: false }), [' (oben)', '']);
+        assert.deepEqual(t({ eu: false, bo: 5 }), [' (unten)', ' (oben)']);
+        assert.deepEqual(t({ eo: false, eu: false }), [' (oben + unten)', '']);
+        const einer = dev({ typ: 'fenster', oid: 'o', oidEmpfang: 'eo', oidBatterie: 'bo' });
+        assert.deepEqual(t({ eo: false, bo: 5 }, einer), ['', '']);
+        assert.deepEqual(diagnosis(einer, values({ eo: false })).funk, ['unten']);
+    });
+    it('drawn symbols follow the state', () => {
+        const s = (d: Partial<PlanDevice>, v: Record<string, unknown>): unknown =>
+            pinState(dev(d), values(v), 'de').symbol;
+        assert.deepEqual(s({ typ: 'tor', oid: 'a' }, { a: true }), { name: 'tor', an: true });
+        assert.deepEqual(s({ typ: 'rauchmelder', oid: '', oidRauch: 'r', oidSirene: 's' }, { r: false, s: true }), {
+            name: 'sirene',
+            an: true,
+        });
+        assert.deepEqual(s({ typ: 'rauchmelder', oid: '', oidRauch: 'r', oidSirene: 's' }, { r: true, s: true }), {
+            name: 'rauchmelder',
+            an: true,
+        });
+        assert.deepEqual(s({ typ: 'thermometer', oid: 'a' }, { a: 7.3 }), {
+            name: 'thermometer',
+            an: false,
+            wert: 7.3,
+        });
+        assert.deepEqual(s({ typ: 'thermometer', oid: 'a' }, {}), { name: 'thermometer', an: false, wert: undefined });
+        assert.equal(s({ typ: 'geraet', oid: 'a', icon: 'energie' }, { a: true }), undefined);
+        assert.deepEqual(diagnosis(f, values({ eu: true, bu: 80 })), {
+            noReception: false,
+            lowBattery: false,
+            funk: [],
+            akku: [],
+        });
         assert.equal(isSilent(f, values({ o: false, u: false, eu: false })), true);
     });
     it('text of the group', () => {

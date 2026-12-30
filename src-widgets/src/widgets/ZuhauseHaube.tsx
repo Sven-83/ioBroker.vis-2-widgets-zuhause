@@ -13,7 +13,6 @@ import { Scaled } from '../components/Scaled';
 import { TILE_BASE, Tile } from '../components/Tile';
 import {
     asLevel,
-    CANOPY_PATH,
     type HaubePreset,
     type PresetWrite,
     ringOffset,
@@ -60,28 +59,91 @@ interface HaubeState extends VisRxWidgetState {
     zhNow: number;
 }
 
-function HoodIcon({ level, animate }: { level: number; animate: boolean }): React.JSX.Element {
+/** Flat hood straight under the ceiling: ceiling line, flat case with two lamps, rotor below */
+function HoodIcon({ level, animate, light }: { level: number; animate: boolean; light: boolean }): React.JSX.Element {
     const { x, y } = ROTOR_CENTRE;
+    const id = React.useId().replace(/[^\w-]/g, '');
     return (
         <span style={{ position: 'relative', display: 'flex', justifyContent: 'center', width: TILE_BASE - 3 }}>
             <svg
                 viewBox="0 0 24 24"
-                width={30}
-                height={30}
-                fill="none"
-                stroke="currentColor"
-                strokeWidth={1.7}
-                strokeLinecap="round"
-                strokeLinejoin="round"
+                width={42}
+                height={42}
                 aria-hidden
+                style={{ overflow: 'visible' }}
             >
-                <path d={CANOPY_PATH} />
+                <defs>
+                    <linearGradient
+                        id={id}
+                        x1="0"
+                        y1="0"
+                        x2="0"
+                        y2="1"
+                    >
+                        <stop
+                            offset="0"
+                            stopColor="#f3f6f8"
+                        />
+                        <stop
+                            offset="1"
+                            stopColor="#8f99a3"
+                        />
+                    </linearGradient>
+                </defs>
+                {light ? (
+                    <path
+                        d="M4 7.4h16l3.4 16H.6z"
+                        fill="#ffe9a8"
+                        opacity={0.42}
+                    />
+                ) : null}
+                <path
+                    d="M0 1.6h24"
+                    stroke="#dfe4e8"
+                    strokeWidth={1.8}
+                    strokeLinecap="round"
+                />
+                <rect
+                    x={2.6}
+                    y={2.5}
+                    width={18.8}
+                    height={5.4}
+                    rx={1}
+                    fill={`url(#${id})`}
+                />
+                <path
+                    d="M2.6 6.9h18.800v0a1 1 0 0 1-1 1H3.600a1 1 0 0 1-1-1z"
+                    fill="#59636d"
+                />
+                {[5.8, 18.2].map(cx => (
+                    <ellipse
+                        key={cx}
+                        cx={cx}
+                        cy={7.7}
+                        rx={1.5}
+                        ry={0.7}
+                        fill={light ? '#fff3c4' : '#2a3138'}
+                    />
+                ))}
+                <circle
+                    cx={x}
+                    cy={y}
+                    r={6.8}
+                    fill="#1b222a"
+                    stroke="#aab3bb"
+                    strokeWidth={1}
+                />
                 <g
                     className={animate && level > 0 ? 'zh-a-rotor' : undefined}
                     style={{
                         transformOrigin: `${x}px ${y}px`,
                         animationDuration: animate && level > 0 ? `${ROTOR_TURN_S[level]}s` : undefined,
                     }}
+                    fill={level > 0 ? '#7cc4ff' : '#7b858e'}
+                    stroke={level > 0 ? '#dff0ff' : '#aab3bb'}
+                    strokeWidth={0.9}
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
                 >
                     <path d={ROTOR} />
                 </g>
@@ -90,7 +152,7 @@ function HoodIcon({ level, animate }: { level: number; animate: boolean }): Reac
                 <span
                     style={{
                         position: 'absolute',
-                        left: 61,
+                        left: 66,
                         bottom: 0,
                         fontFamily: fonts.text,
                         fontSize: 20,
@@ -371,12 +433,12 @@ export default class ZuhauseHaube extends (window.visRxWidget as typeof VisRxWid
                     <>
                         <Tile
                             look={on ? 'status-on' : 'status-off'}
-                            label={remaining !== undefined ? timerText(remaining) : ''}
-                            hideEmptyLabel
+                            label={remaining !== undefined ? timerText(remaining) : name}
                             ariaLabel={`${name}, ${status}`}
                             title={status}
                             icon={
                                 <HoodIcon
+                                    light={light}
                                     level={level}
                                     animate={motion}
                                 />

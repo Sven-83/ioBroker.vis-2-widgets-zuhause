@@ -1,0 +1,1 @@
+import{a as e,l as t}from"./mf-CwpNcoq7.js";import{t as n}from"./bilder-DKXFizDD.js";function r({name:r,size:i,...a}){let o=t.useId();return e(`svg`,{viewBox:`0 0 100 100`,width:i,height:i,className:`zh-sym zh-bild-${r}`,"aria-hidden":!0,style:{flexShrink:0,overflow:`visible`},dangerouslySetInnerHTML:{__html:n(r,a,o)}})}export{r as t};

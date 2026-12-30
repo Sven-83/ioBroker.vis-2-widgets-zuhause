@@ -21,6 +21,7 @@ import {
     deviceOids,
     deviceOn,
     diagnosis,
+    kontaktText,
     maintenanceText,
     parseDevices,
     roomName,
@@ -569,10 +570,10 @@ export default class ZuhauseEtagenPanel extends (window.visRxWidget as typeof Vi
             const g = diagnosis(x, val);
             const n = x.name || roomName(x.raum, this.state.zhRooms);
             if (g.noReception) {
-                noSignal.push(n);
+                noSignal.push(n + kontaktText(x, g.funk));
             }
             if (g.lowBattery) {
-                weak.push(n);
+                weak.push(n + kontaktText(x, g.akku));
             }
         }
         const diagLines = [

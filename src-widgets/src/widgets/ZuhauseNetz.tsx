@@ -11,6 +11,7 @@ import React from 'react';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
+import { bildSvg } from '../lib/bilder';
 import { Scaled } from '../components/Scaled';
 import { SchmalMelder } from '../components/Schmal';
 import { SchmalSeite, schmalAktiv } from '../components/SchmalSeite';
@@ -75,78 +76,101 @@ interface NetzState extends VisRxWidgetState {
 
 // ---------------------------------------------------------------- icons (24 grid, stroke 1.7)
 
-const UDR = 'M8.5 2.5h7a2 2 0 0 1 2 2v15a2 2 0 0 1-2 2h-7a2 2 0 0 1-2-2v-15a2 2 0 0 1 2-2z M10.5 17.5h3';
-const ICON: Record<string, string> = {
-    gateway: `${UDR} M9.5 9a2.5 2.5 0 1 0 5 0a2.5 2.5 0 1 0-5 0`,
-    switch: 'M2.5 8h19v8h-19z M6 12h.01 M9 12h.01 M12 12h.01 M15 12h.01 M18 12h.5',
-    accessPoint: 'M3 12a9 9 0 1 0 18 0a9 9 0 1 0-18 0 M7.5 12a4.5 4.5 0 1 0 9 0a4.5 4.5 0 1 0-9 0 M12 12h.01',
-    unknownSwitch: 'M9 2.5v4 M15 2.5v4 M6.5 6.5h11v4.5a5.5 5.5 0 0 1-11 0z M12 16.5v5 M13 8.5l-2 2.7h2.6l-1.8 2.6',
+const GERAET_BILD: Record<string, string> = {
+    gateway: 'router',
+    switch: 'netzschalter',
+    accessPoint: 'zugangspunkt',
+    unknownSwitch: 'powerline',
 };
+const geraetBild = (n: { id: string; virtual?: boolean; role: string }, ort: string): string =>
+    bildSvg(
+        GERAET_BILD[n.virtual ? 'unknownSwitch' : n.role] || 'zugangspunkt',
+        { on: true, animate: false },
+        `${ort}${n.id}`,
+    );
 const ZURUECK = 'M15 5l-7 7 7 7';
 
 const YELLOW = '#f2c14e';
 const RED = '#e5484d';
 const BLUE = '#4aa3ff';
 
-/** UDR tower of the tile; the ring shows the state */
+/** UDR (white capsule, light band under the dome, small oval display); the band shows the state */
 function TurmIcon({ zustand, animate }: { zustand: KachelZustand; animate: boolean }): React.JSX.Element {
-    // running: the ring breathes slowly (Sven 12.11.), the other states move faster and in colour
-    let ring: React.ReactNode = (
-        <circle
-            className={animate && zustand === 'ok' ? 'zh-a-ring' : undefined}
-            style={animate && zustand === 'ok' ? { animationDuration: '4.5s' } : undefined}
-            cx={12}
-            cy={9}
-            r={2.8}
-        />
-    );
-    if (zustand === 'langsam') {
-        ring = (
-            <circle
-                className={animate ? 'zh-a-ring' : undefined}
-                cx={12}
-                cy={9}
-                r={2.8}
-                stroke={YELLOW}
-            />
-        );
-    } else if (zustand === 'gestoert') {
-        ring = (
-            <circle
-                className={animate ? 'zh-a-blink' : undefined}
-                cx={12}
-                cy={9}
-                r={2.8}
-                stroke={RED}
-            />
-        );
-    } else if (zustand === 'updateLaeuft') {
-        ring = (
-            <circle
-                className={animate ? 'zh-a-spin-fast' : undefined}
-                cx={12}
-                cy={9}
-                r={2.8}
-                stroke={BLUE}
-                strokeDasharray="11 6"
-            />
-        );
-    }
+    const id = React.useId().replace(/[^\w-]/g, '');
+    const farbe =
+        zustand === 'keineDaten' || zustand === 'zertifikat'
+            ? '#8c959d'
+            : zustand === 'langsam'
+              ? YELLOW
+              : zustand === 'gestoert'
+                ? RED
+                : zustand === 'updateLaeuft'
+                  ? BLUE
+                  : '#2fc262';
+    // running: the band breathes slowly (Sven 12.11.), the other states move faster and in colour
+    const bewegt =
+        zustand === 'ok' || zustand === 'langsam'
+            ? 'zh-a-ring'
+            : zustand === 'gestoert'
+              ? 'zh-a-blink'
+              : zustand === 'updateLaeuft'
+                ? 'zh-a-dash'
+                : undefined;
     return (
         <svg
             viewBox="0 0 24 24"
-            width={30}
-            height={30}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.7}
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            width={44}
+            height={44}
             aria-hidden
             style={{ overflow: 'visible' }}
+            fill="none"
         >
-            <path d={UDR} />
-            {ring}
+            <defs>
+                <linearGradient id={id}>
+                    <stop
+                        offset="0"
+                        stopColor="#d3d9de"
+                    />
+                    <stop
+                        offset="0.3"
+                        stopColor="#ffffff"
+                    />
+                    <stop
+                        offset="0.65"
+                        stopColor="#f4f6f8"
+                    />
+                    <stop
+                        offset="1"
+                        stopColor="#a7b0b9"
+                    />
+                </linearGradient>
+            </defs>
+            <path
+                d="M5.4 6C5.4 2.6 8.3 1 12 1S18.6 2.6 18.6 6V18.600Q18.6 23 14.2 23H9.800Q5.4 23 5.4 18.600Z"
+                fill={`url(#${id})`}
+            />
+            <path
+                d="M5.4 5.900H18.6"
+                stroke={farbe}
+                strokeWidth={1.7}
+                strokeDasharray={zustand === 'updateLaeuft' ? '4 3' : undefined}
+                className={animate ? bewegt : undefined}
+                style={animate && zustand === 'ok' ? { animationDuration: '4.5s' } : undefined}
+            />
+            <rect
+                x={10.8}
+                y={11}
+                width={2.4}
+                height={4.6}
+                rx={1.2}
+                fill="#14305f"
+            />
+            <path
+                d="M12 12.300v.01M11.7 13.900h.6"
+                stroke="#8fc0ff"
+                strokeWidth={0.7}
+                strokeLinecap="round"
+            />
         </svg>
     );
 }
@@ -855,7 +879,11 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
                             viewBox="0 0 24 24"
                             aria-hidden
                         >
-                            <path d={ICON[n.virtual ? 'unknownSwitch' : n.role] || ICON.accessPoint} />
+                            <g
+                                transform="scale(.24)"
+                                stroke="none"
+                                dangerouslySetInnerHTML={{ __html: geraetBild(n, 'l') }}
+                            />
                         </svg>
                         <span>
                             <b>{kartenName(n)}</b>
@@ -1025,7 +1053,11 @@ export default class ZuhauseNetz extends (window.visRxWidget as typeof VisRxWidg
                         strokeLinecap="round"
                         strokeLinejoin="round"
                     >
-                        <path d={ICON[n.virtual ? 'unknownSwitch' : n.role] || ICON.accessPoint} />
+                        <g
+                            transform="scale(.24)"
+                            stroke="none"
+                            dangerouslySetInnerHTML={{ __html: geraetBild(n, 'k') }}
+                        />
                     </g>
                     <text
                         x={x + 45}

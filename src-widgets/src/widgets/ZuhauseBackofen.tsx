@@ -10,9 +10,10 @@ import React from 'react';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
+import { Bild } from '../components/Bild';
 import { type BackofenRun, type BackofenSel, BackofenPopup } from '../components/BackofenPopup';
 import { Scaled } from '../components/Scaled';
-import { TILE_BASE, Tile } from '../components/Tile';
+import { Stapel, TILE_BASE, Tile } from '../components/Tile';
 import {
     DP,
     enumTail,
@@ -31,15 +32,12 @@ import {
     trustedCavity,
     type Wish,
 } from '../lib/backofen';
-import { ensureStyles, fonts } from '../lib/theme';
+import { ensureStyles } from '../lib/theme';
 import { MOTION_FIELDS, PREFIX, SET_INFO, motionAllowed, motionClass } from '../lib/vis';
 import { StateWatcher } from '../lib/watch';
 
 const DEFAULT_BASIS = '0_userdata.0.backofen';
 /** icon backofen of the register (lib/icons.ts) + heat lines (components/Icon.tsx) */
-const OVEN = 'M3 5h18v14H3z M5 8h11v8H5z M18.5 9v.5 M18.5 12v.5 M18.5 15v.5';
-const HEAT = ['M8 13.5c.6-.8-.6-1.4 0-2.2', 'M10.5 13.5c.6-.8-.6-1.4 0-2.2', 'M13 13.5c.6-.8-.6-1.4 0-2.2'];
-const WAVES = ['M7 10.5c1-.7 2 .7 3 0s2 .7 3 0', 'M7 12.5c1-.7 2 .7 3 0s2 .7 3 0', 'M7 14.5c1-.7 2 .7 3 0s2 .7 3 0'];
 const STYLE_ID = 'zh-backofen-styles';
 const CSS =
     '@keyframes zh-bo-wave{0%,100%{opacity:.25;transform:scaleX(.7)}50%{opacity:1;transform:scaleX(1)}}' +
@@ -57,41 +55,23 @@ function ensureOwnStyles(): void {
     document.head.appendChild(style);
 }
 
-function OvenIcon({ anim, size }: { anim: 'none' | 'heat' | 'heatfast' | 'mikro'; size: number }): React.JSX.Element {
+function OvenIcon({
+    anim,
+    size,
+    motion = false,
+}: {
+    anim: 'none' | 'heat' | 'heatfast' | 'mikro';
+    size: number;
+    motion?: boolean;
+}): React.JSX.Element {
     return (
-        <svg
-            viewBox="0 0 24 24"
-            width={size}
-            height={size}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.7}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-            style={{ overflow: 'visible', flexShrink: 0 }}
-        >
-            <path d={OVEN} />
-            {anim === 'heat' || anim === 'heatfast'
-                ? HEAT.map((d, i) => (
-                      <path
-                          key={d}
-                          d={d}
-                          className={`zh-a-rise${['', ' zh-d2', ' zh-d3'][i]}${anim === 'heatfast' ? ' zh-bo-fast' : ''}`}
-                      />
-                  ))
-                : null}
-            {anim === 'mikro'
-                ? WAVES.map((d, i) => (
-                      <path
-                          key={d}
-                          d={d}
-                          className="zh-bo-wave"
-                          style={{ animationDelay: `${i * 0.25}s` }}
-                      />
-                  ))
-                : null}
-        </svg>
+        <Bild
+            name="backofen"
+            size={size === 30 ? 42 : 30}
+            on={anim !== 'none'}
+            animate={motion && anim !== 'none'}
+            heizt={anim}
+        />
     );
 }
 
@@ -322,7 +302,7 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
         const offline = ph === 'offline';
 
         // ---- tile
-        const anim = !motion || !running ? 'none' : microwave ? 'mikro' : ph === 'heizt' ? 'heatfast' : 'heat';
+        const anim = !running ? 'none' : microwave ? 'mikro' : ph === 'heizt' ? 'heatfast' : 'heat';
         const ring = (p: number, heat: boolean): React.JSX.Element => (
             <svg
                 viewBox="0 0 44 44"
@@ -391,32 +371,16 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
         }
         const body =
             ph === 'fehler' ? (
-                <span
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 3,
-                        fontFamily: fonts.text,
-                    }}
-                >
+                <Stapel>
                     <OvenIcon
                         anim="none"
                         size={30}
                     />
                     <span style={{ fontSize: 12, fontWeight: 600 }}>gestoppt</span>
                     <small style={{ fontSize: 11, fontWeight: 500 }}>am Ofen prüfen</small>
-                </span>
+                </Stapel>
             ) : ringP !== null || sub ? (
-                <span
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 4,
-                        fontFamily: fonts.text,
-                    }}
-                >
+                <Stapel>
                     {ringP !== null ? (
                         <span
                             style={{
@@ -431,6 +395,7 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
                             {ring(ringP, heatRing)}
                             <OvenIcon
                                 anim={anim}
+                                motion={motion}
                                 size={24}
                             />
                         </span>
@@ -441,18 +406,9 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
                         />
                     )}
                     <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1 }}>{sub}</span>
-                </span>
+                </Stapel>
             ) : (
-                <span
-                    style={{
-                        display: 'flex',
-                        flexDirection: 'column',
-                        alignItems: 'center',
-                        gap: 4,
-                        fontFamily: fonts.text,
-                        opacity: offline ? 0.5 : 1,
-                    }}
-                >
+                <Stapel blass={offline}>
                     <OvenIcon
                         anim="none"
                         size={30}
@@ -463,7 +419,7 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
                             {cavity !== undefined && cavity > 50 ? `${Math.round(cavity)}° warm` : PHASE_TEXT[ph]}
                         </small>
                     )}
-                </span>
+                </Stapel>
             );
         const check = badge ? (
             <span
@@ -524,6 +480,7 @@ export default class ZuhauseBackofen extends (window.visRxWidget as typeof VisRx
                             look={ph === 'fehler' ? 'warn' : active ? 'status-on' : 'status-off'}
                             label=""
                             hideEmptyLabel
+                            frei
                             ariaLabel={`${name}, ${status}`}
                             title={status}
                             icon={body}

@@ -319,15 +319,15 @@ export function DimmerPopup(p: {
                         display: 'flex',
                         alignItems: 'center',
                         justifyContent: 'center',
+                        color: '#f2c14e',
                         background: `radial-gradient(circle, rgba(242,193,78,${(0.15 + (0.85 * level) / 100).toFixed(2)}) 0%, rgba(242,193,78,0) 70%)`,
                     }}
                 >
                     <Icon
                         name="licht"
-                        on={false}
-                        size={56}
-                        strokeWidth={1.6}
-                        color="#f2c14e"
+                        on={level > 0}
+                        dimmer={level}
+                        size={80}
                     />
                 </div>
                 <div style={{ display: 'flex', flexDirection: 'column', gap: 4 }}>
@@ -422,8 +422,9 @@ function BlindWindow({
                 flex: 'none',
                 boxSizing: 'border-box',
                 borderRadius: 10,
-                border: '3px solid #55555c',
-                background: 'linear-gradient(#3b4a5c, #2a3542)',
+                border: '5px solid #dfe4e8',
+                background:
+                    'linear-gradient(90deg, transparent calc(50% - 3px), #dfe4e8 0 calc(50% + 3px), transparent 0), linear-gradient(#8fc2ee, #cfe0ea 60%, #e9d9a8)',
                 overflow: 'hidden',
             }}
         >
@@ -438,7 +439,7 @@ function BlindWindow({
                     transform: `scaleY(${(100 - open) / 100})`,
                     transformOrigin: 'top',
                     transition: 'transform .5s linear',
-                    background: 'repeating-linear-gradient(#5a5a62 0 7px, #46464d 7px 9px)',
+                    background: 'repeating-linear-gradient(#cdd5dc 0 5px, #aab5bf 5px 7px, #66727d 7px 9px)',
                 }}
             />
         </div>

@@ -13,10 +13,11 @@ import React from 'react';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
+import { Bild } from '../components/Bild';
 import { Scaled } from '../components/Scaled';
-import { TILE_BASE, Tile } from '../components/Tile';
+import { Stapel, TILE_BASE, Tile } from '../components/Tile';
 import { CARE_ICON, type WaschDevice, WaschPopup, type WaschRun } from '../components/WaschPopup';
-import { ensureStyles, fonts } from '../lib/theme';
+import { ensureStyles } from '../lib/theme';
 import { MOTION_FIELDS, PREFIX, SET_INFO, motionAllowed, motionClass } from '../lib/vis';
 import {
     careItems,
@@ -56,34 +57,23 @@ import { StateWatcher } from '../lib/watch';
 /** holding the tile this long opens the popup without waiting for the release */
 const HOLD_OPEN_MS = 400;
 const DEFAULT_BASIS = '0_userdata.0.waschmaschine';
-/** icon waschmaschine of components/Icon.tsx: case fixed, drum + laundry turn */
-const CASE = 'M5 3h14v18H5z M5 7h14 M8 5h1';
-const DRUM = 'M7 14a5 5 0 1 0 10 0a5 5 0 1 0-10 0 M10 13.5c1-1.2 3-.3 4 .8';
 const ACTIVE_OPT = 'programs.active.options.';
 const SEL_OPT = 'programs.selected.options.';
 const OPTION_NAMES = [TEMP, SPIN, EST, ...EXTRAS.map(e => e.api)];
 
 function WashIcon({ spin, paused, size }: { spin: boolean; paused: boolean; size: number }): React.JSX.Element {
     return (
-        <svg
-            viewBox="0 0 24 24"
-            width={size}
-            height={size}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.7}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            aria-hidden
-            style={{ overflow: 'visible', flexShrink: 0 }}
+        <span
+            className={paused ? 'zh-wm-pause' : undefined}
+            style={{ display: 'flex' }}
         >
-            <path d={CASE} />
-            <path
-                d={DRUM}
-                className={spin ? 'zh-a-spin' : undefined}
-                style={paused ? { animationPlayState: 'paused' } : undefined}
+            <Bild
+                name="waschmaschine"
+                size={size === 30 ? 40 : 29}
+                on={size !== 30}
+                animate={spin}
             />
-        </svg>
+        </span>
     );
 }
 
@@ -395,19 +385,11 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
             </svg>
         );
         const small = (t: string): React.JSX.Element => <small style={{ fontWeight: 500 }}>{t}</small>;
-        const col = (gap: number, children: React.ReactNode, extra?: React.CSSProperties): React.JSX.Element => (
-            <span
-                style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap,
-                    fontFamily: fonts.text,
-                    ...extra,
-                }}
-            >
-                {children}
-            </span>
+        const col = (bild: React.ReactNode, text: React.ReactNode, blass = false): React.JSX.Element => (
+            <Stapel blass={blass}>
+                {bild}
+                {text}
+            </Stapel>
         );
         const sub = (children: React.ReactNode): React.JSX.Element => (
             <span style={{ fontSize: 12, fontWeight: 600, lineHeight: 1, whiteSpace: 'nowrap' }}>{children}</span>
@@ -415,25 +397,24 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
         let body: React.JSX.Element;
         if (ph === 'laeuft') {
             body = col(
-                4,
+                <span
+                    style={{
+                        position: 'relative',
+                        width: 44,
+                        height: 44,
+                        display: 'flex',
+                        alignItems: 'center',
+                        justifyContent: 'center',
+                    }}
+                >
+                    {ringSvg(pct)}
+                    <WashIcon
+                        spin={motion && op !== 'Aborting'}
+                        paused={op === 'Pause'}
+                        size={24}
+                    />
+                </span>,
                 <>
-                    <span
-                        style={{
-                            position: 'relative',
-                            width: 44,
-                            height: 44,
-                            display: 'flex',
-                            alignItems: 'center',
-                            justifyContent: 'center',
-                        }}
-                    >
-                        {ringSvg(pct)}
-                        <WashIcon
-                            spin={motion && op !== 'Aborting'}
-                            paused={op === 'Pause'}
-                            size={24}
-                        />
-                    </span>
                     {sub(
                         op === 'Pause' ? (
                             'Pause'
@@ -453,13 +434,12 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
         } else if (ph === 'geplant') {
             const showStart = Math.floor(now / PLANNED_CHANGE_MS) % 2 === 1 && startAt !== undefined;
             body = col(
-                4,
+                <WashIcon
+                    spin={false}
+                    paused={false}
+                    size={30}
+                />,
                 <>
-                    <WashIcon
-                        spin={false}
-                        paused={false}
-                        size={30}
-                    />
                     {sub(
                         showStart ? (
                             <>
@@ -479,13 +459,12 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
             );
         } else if (ph === 'fertig') {
             body = col(
-                4,
+                <WashIcon
+                    spin={false}
+                    paused={false}
+                    size={30}
+                />,
                 <>
-                    <WashIcon
-                        spin={false}
-                        paused={false}
-                        size={30}
-                    />
                     {sub(
                         <>
                             {small('fertig ')}
@@ -496,25 +475,21 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
             );
         } else if (ph === 'startet') {
             body = col(
-                4,
-                <>
-                    <WashIcon
-                        spin={false}
-                        paused={false}
-                        size={30}
-                    />
-                    {sub(small('startet …'))}
-                </>,
+                <WashIcon
+                    spin={false}
+                    paused={false}
+                    size={30}
+                />,
+                <>{sub(small('startet …'))}</>,
             );
         } else if (warn) {
             body = col(
-                3,
+                <WashIcon
+                    spin={false}
+                    paused={false}
+                    size={30}
+                />,
                 <>
-                    <WashIcon
-                        spin={false}
-                        paused={false}
-                        size={30}
-                    />
                     <span style={{ fontSize: 12, fontWeight: 600 }}>
                         {ph === 'gestoppt' ? 'gestoppt' : op === 'Error' ? 'Fehler' : 'Aktion nötig'}
                     </span>
@@ -523,25 +498,20 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
             );
         } else {
             body = col(
-                4,
+                <WashIcon
+                    spin={false}
+                    paused={false}
+                    size={30}
+                />,
                 <>
-                    <WashIcon
-                        spin={false}
-                        paused={false}
-                        size={30}
-                    />
                     <span style={{ fontSize: 13, fontWeight: 600, lineHeight: 1.1 }}>{name}</span>
                     {offline ? null : pressRemote ? (
-                        <small style={{ fontSize: 11, fontWeight: 600, lineHeight: 1.05, color: '#ffb35c' }}>
-                            Fernstart
-                            <br />
-                            drücken
-                        </small>
+                        <small style={{ fontSize: 10, fontWeight: 600, color: '#ffb35c' }}>Fernstart drücken</small>
                     ) : (
                         <small style={{ fontSize: 12, fontWeight: 500, lineHeight: 1 }}>{PHASE_TEXT[ph]}</small>
                     )}
                 </>,
-                { opacity: offline ? 0.5 : 1 },
+                offline,
             );
         }
         const badge = hint ? (
@@ -647,6 +617,7 @@ export default class ZuhauseWaschmaschine extends (window.visRxWidget as typeof 
                             look={warn ? 'warn' : active ? 'status-on' : 'status-off'}
                             label=""
                             hideEmptyLabel
+                            frei
                             ariaLabel={`${name}, ${status}`}
                             title={status}
                             icon={body}

@@ -17,6 +17,7 @@ import React from 'react';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
+import { Bild } from '../components/Bild';
 import { SchmalMelder } from '../components/Schmal';
 import { SchmalSeite, schmalAktiv, schmalBreite } from '../components/SchmalSeite';
 import {
@@ -933,10 +934,11 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                         <div style={{ flex: 1 }} />
                         {p ? (
                             <div className="ze-pill">
-                                <Ic
-                                    d={ICON.solar}
-                                    size={20}
-                                    color={C.solar}
+                                <Bild
+                                    name="solar"
+                                    size={26}
+                                    on
+                                    animate={false}
                                 />
                                 Prognose heute <b>{kwh(p.heute, lang)}</b> · morgen <b>{kwh(p.morgen, lang)}</b>
                             </div>
@@ -1144,7 +1146,12 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
                         strokeLinecap="round"
                         strokeLinejoin="round"
                         // static markup of this file only
-                        dangerouslySetInnerHTML={{ __html: ICON.solar }}
+                        dangerouslySetInnerHTML={{
+                            __html: ICON.solar.replace(
+                                '<circle',
+                                `<circle fill="currentColor" fill-opacity="${an(f.solarW) ? 1 : 0.35}"`,
+                            ),
+                        }}
                     />
                     {text(52, 98, watt(f.solarW, lang), 'Solar')}
 
@@ -1436,10 +1443,12 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
         return (
             <div className="ze-card">
                 <div className="ze-h">
-                    <Ic
-                        d={ICON.akku}
-                        size={18}
-                        color={C.akku}
+                    <Bild
+                        name="speicher"
+                        wert={soc ?? 0}
+                        size={24}
+                        on
+                        animate={false}
                     />
                     <span>Akku</span>
                     {this.val('live.batteryStatus') ? String(this.val('live.batteryStatus')) : ''}
@@ -1576,10 +1585,11 @@ export default class ZuhauseEnergie extends (window.visRxWidget as typeof VisRxW
         return (
             <div className="ze-card">
                 <div className="ze-h">
-                    <Ic
-                        d={ICON.solar}
-                        size={18}
-                        color={C.solar}
+                    <Bild
+                        name="solar"
+                        size={24}
+                        on
+                        animate={false}
                     />
                     <span>Solar</span>
                 </div>

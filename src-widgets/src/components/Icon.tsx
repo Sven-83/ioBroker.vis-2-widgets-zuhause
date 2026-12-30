@@ -4,7 +4,9 @@
  */
 import React from 'react';
 
+import { hatBild } from '../lib/bilder';
 import { ICONS, iconFor } from '../lib/icons';
+import { Bild } from './Bild';
 
 interface Part {
     d: string;
@@ -188,6 +190,12 @@ export interface IconProps {
     path?: string;
     /** key that restarts a one-time animation (garage gate) */
     replayKey?: string;
+    /** brightness of a dimmable lamp 0..100 */
+    dimmer?: number;
+    /** blind 0 closed .. 100 open */
+    offen?: number;
+    /** always the line icon (own colour) */
+    linie?: boolean;
 }
 
 export function Icon(props: IconProps): React.JSX.Element {
@@ -209,6 +217,21 @@ export function Icon(props: IconProps): React.JSX.Element {
             <svg {...common}>
                 <path d={path} />
             </svg>
+        );
+    }
+    if (!props.linie && size >= 16 && hatBild(name)) {
+        return (
+            <Bild
+                key={replayKey}
+                name={name}
+                size={size === 30 ? 42 : Math.round(size * 1.25)}
+                on={on}
+                animate={!!animate}
+                co2={co2}
+                dimmer={props.dimmer}
+                offen={props.offen}
+                replay={name === 'garage' && !!animate && replayKey !== undefined}
+            />
         );
     }
     if (name === 'garage' && animate && replayKey !== undefined) {

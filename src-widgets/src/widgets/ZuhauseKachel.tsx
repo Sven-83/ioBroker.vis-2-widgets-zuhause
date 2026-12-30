@@ -779,6 +779,7 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
                             // "Fenster gekippt" does not fit in the normal size
                             labelSize={gekippt && !alarm && warnLabel.length > 13 ? 11.5 : undefined}
                             icon={this.renderIcon(motion && (isActive(look) || alarm), motion)}
+                            frei={this.kreise().length > 0}
                             clickable={clickable}
                             toggle={typ === 'schalter' || typ === 'schalter-pin'}
                             power={look === 'offable-on'}

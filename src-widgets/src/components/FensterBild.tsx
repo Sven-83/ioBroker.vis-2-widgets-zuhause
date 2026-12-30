@@ -37,13 +37,17 @@ export interface FensterBildProps {
     luft?: boolean;
     /** a little smaller when tilted, so the sash stays inside a pin */
     klein?: boolean;
+    /** wooden door instead of glass */
+    holz?: boolean;
+    /** does not report: grey */
+    stumm?: boolean;
 }
 
 export function FensterBild(p: FensterBildProps): React.JSX.Element {
     const luft = p.luft ? LUFT[p.zustand] : undefined;
     return (
         <span
-            className={`zh-f3 zh-f3-${p.zustand}${p.klein ? ' zh-f3-klein' : ''}`}
+            className={`zh-f3 zh-f3-${p.zustand}${p.klein ? ' zh-f3-klein' : ''}${p.holz ? ' zh-f3-holz' : ''}${p.stumm ? ' zh-sym-stumm' : ''}`}
             style={{ fontSize: p.size }}
             aria-hidden
         >

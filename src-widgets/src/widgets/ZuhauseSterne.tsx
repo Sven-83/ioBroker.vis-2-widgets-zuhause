@@ -91,56 +91,92 @@ const SPARKLES = [
     'M20 13 l.5 1.2 1.2 .5 -1.2 .5 -.5 1.2 -.5 -1.2 -1.2 -.5 1.2 -.5z',
 ];
 
-function StarIcon({ laser, spin }: { laser: boolean; spin: number }): React.JSX.Element {
+/** farbe = colour of the nebula light, empty while it is off; the beam shows what the lamp really projects */
+function StarIcon({ laser, spin, farbe }: { laser: boolean; spin: number; farbe: string }): React.JSX.Element {
+    const id = React.useId().replace(/[^\w-]/g, '');
     return (
         <svg
             viewBox="0 0 34 30"
-            width={34}
-            height={30}
-            fill="none"
-            stroke="currentColor"
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
+            width={46}
+            height={40}
             aria-hidden
             style={{ overflow: 'visible' }}
         >
-            <path d="M7 25 a10 10 0 0 1 20 0 z" />
-            <path d="M5 25 h24 M10 28 h14" />
+            <defs>
+                <linearGradient
+                    id={id}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                >
+                    <stop
+                        offset="0"
+                        stopColor="#707b86"
+                    />
+                    <stop
+                        offset="1"
+                        stopColor="#23282e"
+                    />
+                </linearGradient>
+            </defs>
+            {laser || farbe ? (
+                <path
+                    d="M12.500 18L1.500 1h31L21.500 18z"
+                    fill={farbe || '#39d06a'}
+                    opacity={farbe ? 0.5 : 0.16}
+                />
+            ) : null}
+            <path
+                d="M7 25a10 10 0 0 1 20 0z"
+                fill={`url(#${id})`}
+                stroke="#20252b"
+                strokeWidth={0.6}
+            />
+            <circle
+                cx={17}
+                cy={20.5}
+                r={2.7}
+                fill={farbe || (laser ? '#6fe08a' : '#9aa4ad')}
+            />
+            <rect
+                x={4.5}
+                y={24.6}
+                width={25}
+                height={4.8}
+                rx={2.2}
+                fill="#dfe4e8"
+                stroke="#59636d"
+                strokeWidth={0.5}
+            />
             {laser ? (
                 <>
                     <g
                         className="zh-sterne-orbit"
                         style={{ animationDuration: `${spin}s` }}
+                        fill="#39d06a"
                     >
                         <circle
                             cx={17}
                             cy={4}
-                            r={0.9}
-                            fill="currentColor"
-                            stroke="none"
+                            r={1.1}
                         />
                         <circle
                             cx={29}
                             cy={11}
-                            r={0.8}
-                            fill="currentColor"
-                            stroke="none"
+                            r={1}
                         />
                         <circle
                             cx={5}
                             cy={11}
-                            r={0.8}
-                            fill="currentColor"
-                            stroke="none"
+                            r={1}
                         />
                     </g>
                     {SPARKLES.map((d, i) => (
                         <path
                             key={d}
                             d={d}
-                            fill="currentColor"
-                            stroke="none"
+                            fill="#fff"
                             className={`zh-a-twinkle${i ? ` zh-d${i + 1}` : ''}`}
                             style={{ transformBox: 'fill-box', transformOrigin: 'center' }}
                         />
@@ -437,6 +473,7 @@ export default class ZuhauseSterne extends (window.visRxWidget as typeof VisRxWi
                                 <StarIcon
                                     laser={showLaser}
                                     spin={spin}
+                                    farbe={showRgb ? `rgb(${r},${g},${b})` : ''}
                                 />
                             }
                             overlay={layers}

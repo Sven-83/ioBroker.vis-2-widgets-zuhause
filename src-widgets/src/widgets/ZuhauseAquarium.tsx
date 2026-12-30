@@ -323,13 +323,16 @@ export default class ZuhauseAquarium extends (window.visRxWidget as typeof VisRx
                             ariaLabel={`${name}, ${view.text}`}
                             title={view.text}
                             icon={
-                                <MiniBecken
-                                    licht={mini.licht && aktiv}
-                                    co2={view.co2}
-                                    fluss={mini.fluss}
-                                    animate={motion && aktiv}
-                                    uid={this.props.id}
-                                />
+                                // lower than the other pictures: the dots for light and CO2 stay free
+                                <span style={{ display: 'flex', transform: 'translateY(5px)' }}>
+                                    <MiniBecken
+                                        licht={mini.licht && aktiv}
+                                        co2={view.co2}
+                                        fluss={mini.fluss}
+                                        animate={motion && aktiv}
+                                        uid={this.props.id}
+                                    />
+                                </span>
                             }
                             led={look === 'status-on' || look === 'warn'}
                             dots={dots}

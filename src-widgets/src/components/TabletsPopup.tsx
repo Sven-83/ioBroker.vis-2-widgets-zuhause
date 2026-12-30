@@ -7,7 +7,7 @@ import React from 'react';
 import { signal, type TabletView } from '../lib/tablets';
 import { fonts, v } from '../lib/theme';
 import { Frame, useAutoClose } from './ControlPopups';
-import { Empfang, FARBE, LadeRing, ZAHL } from './LadeRing';
+import { Empfang, LadeRing, ZAHL } from './LadeRing';
 import { useSchmal } from './Schmal';
 
 const IDLE_MS = 60_000;
@@ -125,7 +125,6 @@ function Karte({ t, i, schmal }: { t: TabletView; i: number; schmal: boolean }):
                             akku={t.akku}
                             r={(ring - DICKE) / 2}
                             dicke={DICKE}
-                            n={20}
                             versatz={i / 3}
                         />
                         <span
@@ -134,8 +133,9 @@ function Karte({ t, i, schmal }: { t: TabletView; i: number; schmal: boolean }):
                                 fontWeight: 600,
                                 fontSize: schmal ? 36 : 44,
                                 lineHeight: 1,
+                                // above the dark middle of the ring
+                                position: 'relative',
                                 color: ZAHL[t.art],
-                                textShadow: `0 0 14px ${FARBE[t.art]}88`,
                             }}
                         >
                             {t.akku ?? '–'}

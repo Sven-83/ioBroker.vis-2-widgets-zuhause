@@ -42,6 +42,7 @@ import {
     type RaumArt,
     type RaumWert,
 } from '../lib/heizung';
+import { Bild } from '../components/Bild';
 import { SchmalMelder } from '../components/Schmal';
 import { isOn } from '../lib/model';
 import { schmalRahmen, type SchmalLage } from '../lib/schmal';
@@ -103,6 +104,21 @@ const SONNE = 'M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8z M12 2v2M12 20v2M4.9 4.9l1.4 1.
 const KOFFER = 'M4 8h16v11H4z M9 8V5.5A1.5 1.5 0 0 1 10.5 4h3A1.5 1.5 0 0 1 15 5.5V8 M4 13h16';
 
 function Ic({ d, size = 18, className }: { d: string; size?: number; className?: string }): React.JSX.Element {
+    if (d === FLAMME) {
+        return (
+            <span
+                className={className}
+                style={{ display: 'inline-flex' }}
+            >
+                <Bild
+                    name="flamme"
+                    size={size}
+                    on={!!className?.includes(' an')}
+                    animate={false}
+                />
+            </span>
+        );
+    }
     return (
         <svg
             className={`hz-ic${className ? ` ${className}` : ''}`}
@@ -889,7 +905,7 @@ export default class ZuhauseHeizung extends (window.visRxWidget as typeof VisRxW
                         <Ic
                             d={FLAMME}
                             size={22}
-                            className="hz-flamme"
+                            className={`hz-flamme${s.heizt ? ' an' : ''}`}
                         />
                         <div className="hz-t">{istText}</div>
                         <div className="hz-s">

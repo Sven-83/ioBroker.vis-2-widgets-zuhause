@@ -110,43 +110,60 @@ export function Schneekugel({
                 />
             </clipPath>
             <g className="zh-ur-kugel">
+                <circle
+                    cx={44}
+                    cy={24}
+                    r={20}
+                    fill={sommer ? '#9bd4f5' : an ? '#5f93c4' : '#4a5f74'}
+                    stroke="none"
+                />
                 <g clipPath={`url(#${clip})`}>
                     {sommer ? (
                         <>
                             <path
                                 d="M22 38q12-7 26-3t20 1v10H22z"
-                                opacity={0.35}
-                                {...voll}
+                                fill="#f1d9a0"
+                                stroke="none"
                             />
-                            <g className="zh-ur-palme">
-                                <path d="M47 36q-1-9 2-17" />
+                            <g
+                                className="zh-ur-palme"
+                                stroke="#2f7d4a"
+                            >
+                                <path
+                                    d="M47 36q-1-9 2-17"
+                                    stroke="#8a5f3a"
+                                />
                                 <path d="M49 19q-6-6-12 0M49 19q-9-1-10 7M49 19q5-7 11-1M49 19q8-1 9 7" />
                             </g>
                             <circle
                                 cx={33}
                                 cy={16}
                                 r={3.5}
-                                {...voll}
+                                fill="#ffd34d"
+                                stroke="none"
                             />
                         </>
                     ) : (
                         <>
                             <path
                                 d="M22 38q22-7 44 0v8H22z"
-                                opacity={0.35}
-                                {...voll}
+                                fill="#fff"
+                                stroke="none"
                             />
                             <path
                                 d="M34 36v-9l8-7 8 7v9z"
-                                fill={flaeche}
+                                fill="#c96a56"
+                                stroke="#fff"
                             />
                             <path
                                 d="M40 36v-6h4v6z"
-                                {...voll}
+                                fill={an ? '#ffd667' : '#3a2a22'}
+                                stroke="none"
                             />
                             <path
                                 d="M56 20l5 8h-3l4 8H50l4-8h-3z"
-                                {...voll}
+                                fill="#2f7d4a"
+                                stroke="none"
                             />
                         </>
                     )}
@@ -176,14 +193,19 @@ export function Schneekugel({
                     cx={44}
                     cy={24}
                     r={20.5}
+                    stroke="#dfe9f2"
+                    strokeWidth={1.6}
                 />
                 <path
                     d="M31 13q3-4 7-5"
-                    opacity={0.5}
+                    stroke="#fff"
+                    opacity={0.9}
                 />
                 <path
                     d="M31 43h26l4 10H27z"
-                    fill={flaeche}
+                    fill="#8a6a4c"
+                    stroke="#5d4430"
+                    strokeWidth={1}
                 />
             </g>
             {phase === 'vorheizen' ? (

@@ -1,10 +1,10 @@
 /*
- * Battery ring of a tablet: segments = charge, gold with a light that runs round = charging.
- * Only the light moves (transform on its own layer), segments and glow are drawn once.
+ * Battery ring of a tablet: length of the smooth ring = charge, gold with a light that runs round = charging.
+ * Only the light moves (transform on its own layer), the ring is drawn once.
  */
 import React from 'react';
 
-import { segmente, type TabletArt } from '../lib/tablets';
+import type { TabletArt } from '../lib/tablets';
 
 const STYLE_ID = 'zh-tablets-styles';
 const CSS = `
@@ -26,17 +26,17 @@ export function ensureTabletStyles(): void {
 }
 
 export const FARBE: Record<TabletArt, string> = {
-    laedt: '#ffc53d',
-    akku: '#4dff94',
-    problem: '#ff4d5c',
-    leer: '#8a8880',
+    laedt: '#ffd766',
+    akku: '#5fd68a',
+    problem: '#ff8a80',
+    leer: '#8c959d',
 };
 
-/** numbers are a little lighter than the ring, readable on the dark tile */
+/** numbers: white on the dark middle of the ring */
 export const ZAHL: Record<TabletArt, string> = {
-    laedt: '#ffe3a0',
-    akku: '#aaffcb',
-    problem: '#ffabb3',
+    laedt: '#ffffff',
+    akku: '#ffffff',
+    problem: '#ffffff',
     leer: '#a3a19a',
 };
 
@@ -45,7 +45,6 @@ export function LadeRing({
     akku,
     r,
     dicke,
-    n = 16,
     versatz = 0,
 }: {
     art: TabletArt;
@@ -53,24 +52,13 @@ export function LadeRing({
     /** radius of the middle line, px */
     r: number;
     dicke: number;
-    n?: number;
     /** 0…1 start of the light, so the rings do not run in step */
     versatz?: number;
 }): React.JSX.Element {
     const groesse = 2 * r + dicke;
     const m = groesse / 2;
-    const an = segmente(akku, n);
-    const schritt = (2 * Math.PI) / n;
-    const luecke = schritt * 0.22;
-    const punkt = (w: number): string => `${(m + r * Math.cos(w)).toFixed(2)} ${(m + r * Math.sin(w)).toFixed(2)}`;
-    const teile = (von: number, bis: number): string => {
-        let d = '';
-        for (let j = von; j < bis; j++) {
-            const a = j * schritt + luecke / 2 - Math.PI / 2;
-            d += `M${punkt(a)}A${r} ${r} 0 0 1 ${punkt(a + schritt - luecke)}`;
-        }
-        return d;
-    };
+    const umfang = 2 * Math.PI * r;
+    const an = Math.max(0, Math.min(100, akku ?? 0));
     const maske = `radial-gradient(closest-side, transparent calc(100% - ${dicke}px), #000 calc(100% - ${dicke - 0.4}px))`;
     return (
         <span
@@ -83,16 +71,25 @@ export function LadeRing({
                 strokeWidth={dicke}
                 style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}
             >
-                <path
-                    d={teile(an, n)}
-                    stroke="rgba(160,220,185,.14)"
+                <circle
+                    cx={m}
+                    cy={m}
+                    r={r}
+                    fill="#101a15"
+                    stroke="rgba(190,215,200,.2)"
                 />
-                <path
-                    d={teile(0, an)}
-                    stroke={FARBE[art]}
-                    opacity={0.88}
-                    style={{ filter: `drop-shadow(0 0 ${(dicke * 0.6).toFixed(1)}px ${FARBE[art]}99)` }}
-                />
+                {an > 0 ? (
+                    <circle
+                        cx={m}
+                        cy={m}
+                        r={r}
+                        stroke={FARBE[art]}
+                        strokeLinecap="round"
+                        strokeDasharray={`${((umfang * an) / 100).toFixed(2)} ${umfang.toFixed(2)}`}
+                        transform={`rotate(-90 ${m} ${m})`}
+                        style={{ transition: 'stroke-dasharray .6s, stroke .4s' }}
+                    />
+                ) : null}
             </svg>
             {art === 'laedt' ? (
                 <span

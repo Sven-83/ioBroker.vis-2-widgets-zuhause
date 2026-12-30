@@ -549,8 +549,8 @@ export default class ZuhauseGrundriss extends (window.visRxWidget as typeof VisR
                                         .filter(Boolean)
                                         .join(' ')}
                                     clickable={clickable}
-                                    noReception={diag.noReception}
-                                    lowBattery={diag.lowBattery}
+                                    funk={diag.funk}
+                                    akku={diag.akku}
                                     pending={pendingIds.length > 0}
                                     unconfirmed={ids.some(id => this.state.zhUnconfirmed[id])}
                                     motion={motion}

@@ -127,6 +127,16 @@ ${face('Zuhause Barlow Condensed', 600, condensed600)}
 .zh-d-r2{animation-delay:-2.5s}
 @keyframes zh-plant{0%,100%{transform:skewX(0deg)}50%{transform:skewX(5deg)}}
 .zh-a-plant{transform-box:fill-box;transform-origin:bottom;animation:zh-plant 4s ease-in-out infinite}
+@keyframes zh-bregen{0%{transform:translateY(-7px);opacity:0}30%{opacity:1}100%{transform:translateY(12px);opacity:0}}
+.zh-a-bregen{animation:zh-bregen 1.4s linear infinite}
+@keyframes zh-bdampf{0%{transform:translateY(8px);opacity:0}40%{opacity:1}100%{transform:translateY(-14px);opacity:0}}
+.zh-a-bdampf{animation:zh-bdampf 2.4s ease-in-out infinite}
+@keyframes zh-bdrift{0%,100%{transform:translateX(-5px)}50%{transform:translateX(5px)}}
+.zh-sym .zh-a-drift,.zh-sym .zh-a-swim{animation-name:zh-bdrift}
+@keyframes zh-btor{0%,100%{transform:translateY(0)}50%{transform:translateY(-14px)}}
+.zh-sym .zh-a-garage{animation-name:zh-btor}
+.zh-wm-pause [class*="zh-a-"]{animation-play-state:paused!important}
+.zh-panzer{transition:transform .6s ease}
 .zh-d2{animation-delay:.4s}
 .zh-d3{animation-delay:.8s}
 .zh-alarm-layer{animation:zh-alarmflash .9s steps(1) infinite}
@@ -157,7 +167,19 @@ ${face('Zuhause Barlow Condensed', 600, condensed600)}
 @keyframes zh-f3-luft{0%{transform:translate(0,0);opacity:0}30%,60%{opacity:1}100%{transform:translate(var(--zh-x),var(--zh-y));opacity:0}}
 .zh-a-f3-luft{animation:zh-f3-luft 4s ease-in-out infinite}
 .zh-m3 .zh-f3-fluegel:after{display:none}
-.zh-m3-stumm .zh-f3-rahmen,.zh-m3-stumm .zh-f3-fluegel{filter:grayscale(1)}
+.zh-sym-stumm{filter:grayscale(1) brightness(.82)}
+.zh-f3-holz .zh-f3-fluegel{background:linear-gradient(100deg,#8a6a4c,#5e452f 60%,#735539)}
+.zh-f3-holz .zh-f3-fluegel:before{content:'';position:absolute;inset:12% 18% 54% 18%;border-radius:.03em;background:rgba(20,12,6,.38);box-shadow:0 .46em 0 rgba(20,12,6,.38)}
+.zh-f3-holz .zh-f3-fluegel:after{background:#f4e6c8}
+.zh-sym{display:block;flex:none;overflow:visible}
+.zh-zeichen{position:absolute;border-radius:50%;box-shadow:0 0 0 1.5px #1d1d20;pointer-events:none}
+@keyframes zh-trommel{to{transform:rotate(360deg)}}
+.zh-a-trommel{transform-box:fill-box;transform-origin:center;animation:zh-trommel 4s linear infinite}
+@keyframes zh-rauch{0%{transform:translateY(7px);opacity:.2}40%,60%{opacity:1}100%{transform:translateY(-6px);opacity:.2}}
+.zh-a-rauch{animation:zh-rauch 4s ease-in-out infinite}
+.zh-r2{animation-delay:-1.3s}
+.zh-r3{animation-delay:-2.6s}
+.zh-sym-still [class*="zh-a-"]{animation:none!important}
 .zh-m3-glas{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
 @keyframes zh-m3{0%,11%,100%{transform:none}1.5%,5%,8.5%{transform:translate(-.03em,.01em)}3.2%,6.8%,10%{transform:translate(.03em,-.01em)}}
 .zh-a-m3{animation:zh-m3 5s linear infinite}

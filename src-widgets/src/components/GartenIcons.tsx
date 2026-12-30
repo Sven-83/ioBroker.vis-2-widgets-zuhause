@@ -11,64 +11,93 @@ const LIT = '#fffbe6';
 
 function Laterne({ x, y, s, on }: { x: number; y: number; s: number; on: boolean }): React.JSX.Element {
     return (
-        <g
-            transform={`translate(${x} ${y}) scale(${s})`}
-            stroke="currentColor"
-            strokeWidth={1.6}
-            strokeLinecap="round"
-            strokeLinejoin="round"
-            opacity={on ? 1 : 0.55}
-            style={fade}
-        >
+        <g transform={`translate(${x} ${y}) scale(${s})`}>
             <ellipse
                 cy={13}
                 rx={8}
                 ry={2.6}
-                fill="#fff"
-                stroke="none"
-                opacity={on ? 0.75 : 0}
+                fill="#fff3c0"
+                opacity={on ? 0.8 : 0}
                 style={fade}
             />
-            <path d="M0 4v9M-2.5 13h5" />
+            <rect
+                x={-3}
+                y={12.2}
+                width={6}
+                height={1.8}
+                rx={0.9}
+                fill="#59636d"
+            />
+            <rect
+                x={-0.9}
+                y={4}
+                width={1.8}
+                height={9}
+                fill="#98a3ad"
+            />
             <path
-                d="M-3.4 4l.8-6h5.2l.8 6z"
-                fill={on ? LIT : 'transparent'}
+                d="M-3.700 4.200l.9-6.400h5.600l.9 6.400z"
+                fill={on ? LIT : '#5b6672'}
+                stroke={on ? '#e08a1c' : '#39424b'}
+                strokeWidth={0.8}
+                strokeLinejoin="round"
                 style={fade}
             />
             <path
-                d="M-4.6-2L0-5.4 4.6-2z"
-                fill="currentColor"
+                d="M-5.200-1.800L0-6 5.200-1.800z"
+                fill={on ? '#46515c' : '#eef1f3'}
+                stroke={on ? '#2c343c' : '#59636d'}
+                strokeWidth={0.6}
+                strokeLinejoin="round"
             />
         </g>
     );
 }
 
 function Kugel({ x, y, r, on }: { x: number; y: number; r: number; on: boolean }): React.JSX.Element {
+    const id = React.useId().replace(/[^\w-]/g, '');
     return (
-        <g
-            opacity={on ? 1 : 0.55}
-            style={fade}
-        >
+        <g>
+            <defs>
+                <radialGradient
+                    id={id}
+                    cx=".36"
+                    cy=".3"
+                    r=".8"
+                >
+                    <stop
+                        offset="0"
+                        stopColor={on ? '#ffffff' : '#9aa4ae'}
+                    />
+                    <stop
+                        offset=".6"
+                        stopColor={on ? '#fff1bd' : '#66717c'}
+                    />
+                    <stop
+                        offset="1"
+                        stopColor={on ? '#e9bf5c' : '#3b444d'}
+                    />
+                </radialGradient>
+            </defs>
             <circle
                 cx={x}
                 cy={y}
-                r={r * 1.45}
-                fill="#fff"
-                opacity={on ? 0.55 : 0}
+                r={r * 1.4}
+                fill="#fffbe6"
+                opacity={on ? 0.5 : 0}
                 style={fade}
             />
             <circle
                 cx={x}
                 cy={y}
                 r={r}
-                fill={on ? LIT : 'transparent'}
-                stroke="currentColor"
-                strokeWidth={1.5}
-                style={fade}
+                fill={`url(#${id})`}
+                stroke={on ? '#b9862a' : '#2f373f'}
+                strokeWidth={0.7}
             />
             <g
-                fill="currentColor"
-                opacity={0.3}
+                fill={on ? '#b98f45' : '#20272e'}
+                opacity={0.4}
             >
                 <circle
                     cx={x - r * 0.35}

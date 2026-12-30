@@ -283,6 +283,11 @@ const CSS = `
 @keyframes zs-puls{0%,100%{opacity:1}50%{opacity:.55}}
 @keyframes zs-glanz{0%,70%{transform:translateX(0) skewX(-20deg)}100%{transform:translateX(500px) skewX(-20deg)}}
 .zs-fan{transform-box:view-box}
+.zs-ic .zs-fan ellipse{fill:#dfe4e8;stroke:#59636d;stroke-width:.9}
+.zs-ic .zs-drop{fill:#4aa3ff;stroke:#1f62ad;stroke-width:.9}
+.zs-ic .zs-pad rect{fill:#7fb7ea;stroke:#1f62ad;stroke-width:.9}
+.zs-ic .zs-robo>circle{fill:#e6eaed;stroke:#59636d}.zs-ic .zs-lid circle{fill:#20262c;stroke:#4aa3ff}.zs-ic .zs-robo>path{stroke:#59636d}
+.zs-ic .zs-bolt,.zs-ic .zs-chg{fill:#f2c14e;stroke:#c98a14;stroke-width:1}
 .zs-opt.an .zs-fan,.zs-status.an .zs-fan{animation:zs-spin var(--spd,1.4s) linear infinite}
 .zs-opt.an .zs-drop{animation:zs-tropf 1.3s ease-in infinite}
 .zs-opt.an .zs-pad{animation:zs-wisch 1.3s ease-in-out infinite}

@@ -12,15 +12,18 @@ export interface MelderBildProps {
     animate: boolean;
     /** does not report: grey glass */
     stumm?: boolean;
+    /** detector in the right corner while the battery sign covers the left one (only while quiet) */
+    rechts?: boolean;
 }
 
 export function MelderBild(p: MelderBildProps): React.JSX.Element {
     const id = React.useId();
     const riss = p.zustand === 'riss';
-    const { x, y, r } = MELDER_PUNKT;
+    const { y, r } = MELDER_PUNKT;
+    const x = p.rechts && !riss ? MELDER_BOX.w - MELDER_PUNKT.x : MELDER_PUNKT.x;
     return (
         <span
-            className={`zh-f3 zh-m3 zh-m3-${p.zustand}${p.stumm ? ' zh-m3-stumm' : ''}${riss && p.animate ? ' zh-a-m3' : ''}`}
+            className={`zh-f3 zh-m3 zh-m3-${p.zustand}${p.stumm ? ' zh-sym-stumm' : ''}${riss && p.animate ? ' zh-a-m3' : ''}`}
             style={{ fontSize: p.size }}
             aria-hidden
         >

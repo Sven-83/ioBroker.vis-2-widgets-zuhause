@@ -7,6 +7,7 @@
  */
 import type { ScheibeZustand } from './melderform';
 import { formatValue, isOn, lowBattery, noReception } from './model';
+import type { SymbolBild } from './symbole';
 
 export const DEVICE_TYPES = [
     'lampe',
@@ -343,7 +344,9 @@ export interface PinState {
     fenster?: FensterZustand;
     /** vibration detector: pane whole or cracked */
     scheibe?: ScheibeZustand;
-    /** text of the alarm state (RAUCH / ALARM / BRUCH / WASSER) */
+    /** drawn symbol instead of the line icon */
+    symbol?: SymbolBild;
+    /** text of the alarm state (RAUCH / ALARM / ERSCHÜTTERT / WASSER) */
     alarmText?: string;
 }
 
@@ -375,7 +378,35 @@ export function isSilent(d: PlanDevice, val: ValueOf): boolean {
 /** State of a pin; a silent sensor is grey and still (plus the reception badge), the last warning or alarm stays visible */
 export function pinState(d: PlanDevice, val: ValueOf, lang: string): PinState {
     const state = reportedState(d, val, lang);
+    state.symbol = symbolOf(d, val, state);
     return isSilent(d, val) && !state.alarmText ? { ...state, look: 'off', animate: false, led: false } : state;
+}
+
+function symbolOf(d: PlanDevice, val: ValueOf, s: PinState): SymbolBild | undefined {
+    const an = deviceOn(d, val);
+    switch (d.typ) {
+        case 'tor':
+        case 'bewegung':
+        case 'sirene':
+            return { name: d.typ, an };
+        case 'rauchmelder':
+            // driven as siren by the alarm: siren picture instead of smoke
+            return s.alarmText === 'ALARM'
+                ? { name: 'sirene', an: true }
+                : { name: 'rauchmelder', an: s.alarmText === 'RAUCH' };
+        case 'thermometer': {
+            const x = val(d.oid);
+            return {
+                name: 'thermometer',
+                an: false,
+                wert: x === null || x === undefined || x === '' ? undefined : Number(x),
+            };
+        }
+        case 'geraet':
+            return d.icon === 'waschmaschine' || d.icon === 'trockner' ? { name: d.icon, an } : undefined;
+        default:
+            return undefined;
+    }
 }
 
 function reportedState(d: PlanDevice, val: ValueOf, lang: string): PinState {
@@ -415,7 +446,7 @@ function reportedState(d: PlanDevice, val: ValueOf, lang: string): PinState {
                 icon,
                 label: '',
                 animate: on,
-                alarmText: on ? 'BRUCH' : undefined,
+                alarmText: on ? 'ERSCHÜTTERT' : undefined,
                 scheibe: on ? 'riss' : 'ruhig',
             };
         case 'sirene':
@@ -463,7 +494,12 @@ function reportedState(d: PlanDevice, val: ValueOf, lang: string): PinState {
 export interface Diagnosis {
     noReception: boolean;
     lowBattery: boolean;
+    /** windows with two contacts: which one it is; everything else reports as 'unten' */
+    funk: Kontakt[];
+    akku: Kontakt[];
 }
+
+export type Kontakt = 'oben' | 'unten';
 
 /** Battery-powered types (hand-over section 4); mains devices only get the reception badge */
 const BATTERY_TYPES = new Set<DeviceType>([
@@ -477,13 +513,29 @@ const BATTERY_TYPES = new Set<DeviceType>([
 ]);
 
 export function diagnosis(d: PlanDevice, val: ValueOf): Diagnosis {
-    return {
-        noReception:
-            (!!d.oidEmpfang && noReception(val(d.oidEmpfang), Number(d.empfangGrenze) || 0)) || untenStumm(d, val),
-        lowBattery:
-            BATTERY_TYPES.has(d.typ) &&
-            [d.oidBatterie, d.oidBatterieUnten].some(id => !!id && lowBattery(val(id), d.batterieGrenze ?? 20)),
-    };
+    const erster: Kontakt = d.oidUnten ? 'oben' : 'unten';
+    const leer = (id: string | undefined): boolean =>
+        BATTERY_TYPES.has(d.typ) && !!id && lowBattery(val(id), d.batterieGrenze ?? 20);
+    const funk: Kontakt[] = [];
+    const akku: Kontakt[] = [];
+    if (d.oidEmpfang && noReception(val(d.oidEmpfang), Number(d.empfangGrenze) || 0)) {
+        funk.push(erster);
+    }
+    if (untenStumm(d, val) && !funk.includes('unten')) {
+        funk.push('unten');
+    }
+    if (leer(d.oidBatterie)) {
+        akku.push(erster);
+    }
+    if (leer(d.oidBatterieUnten) && !akku.includes('unten')) {
+        akku.push('unten');
+    }
+    return { noReception: funk.length > 0, lowBattery: akku.length > 0, funk, akku };
+}
+
+/** " (oben)", " (unten)", " (oben + unten)" for windows with two contacts, otherwise empty */
+export function kontaktText(d: PlanDevice, stellen: Kontakt[]): string {
+    return d.oidUnten && stellen.length ? ` (${stellen.join(' + ')})` : '';
 }
 
 // ---------------------------------------------------------------- taps

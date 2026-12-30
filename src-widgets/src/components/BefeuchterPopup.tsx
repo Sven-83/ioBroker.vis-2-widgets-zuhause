@@ -45,13 +45,14 @@ export function ensureBefeuchterStyles(): void {
 
 const STRICH = 'c1.6-.6.2-2 1.2-2.8s1.6-.6 1-1.6';
 
-/** tile picture: drawn in 40 x 36, cut to the tank; 30 x 30 like the other tile icons, air strokes rise above it */
+/** tile picture: white tank with water window, air strokes rise above it while it runs */
 export function BefeuchterBild({ on, size = 30 }: { on: boolean; size?: number }): React.JSX.Element {
+    const id = React.useId().replace(/[^\w-]/g, '');
     return (
         <svg
             className={on ? 'zh-bef zh-bef-on' : 'zh-bef'}
-            width={size}
-            height={size}
+            width={size === 30 ? 42 : size}
+            height={size === 30 ? 42 : size}
             viewBox="6 7 28 28"
             fill="none"
             stroke="currentColor"
@@ -61,16 +62,57 @@ export function BefeuchterBild({ on, size = 30 }: { on: boolean; size?: number }
             aria-hidden
             style={{ overflow: 'visible' }}
         >
-            <path d="M10 15.5h20V30a4 4 0 0 1-4 4H14a4 4 0 0 1-4-4z" />
-            <path d="M10 15.5a10 2.6 0 0 1 20 0" />
+            <defs>
+                <linearGradient
+                    id={id}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                >
+                    <stop
+                        offset="0"
+                        stopColor="#fff"
+                    />
+                    <stop
+                        offset="1"
+                        stopColor="#aeb6bd"
+                    />
+                </linearGradient>
+            </defs>
+            <g stroke="none">
+                <rect
+                    x={9}
+                    y={13}
+                    width={22}
+                    height={21.6}
+                    rx={4.6}
+                    fill={`url(#${id})`}
+                />
+                <ellipse
+                    cx={20}
+                    cy={15}
+                    rx={8.6}
+                    ry={1.9}
+                    fill="#4b525b"
+                />
+                <rect
+                    x={12.6}
+                    y={20}
+                    width={14.8}
+                    height={11}
+                    rx={2.2}
+                    fill="#1b2a3a"
+                />
+                <path
+                    d="M12.600 24.600q1.850-1.400 3.700 0t3.700 0 3.700 0 3.700 0V28.800a2.200 2.200 0 0 1-2.200 2.200H14.800a2.200 2.200 0 0 1-2.200-2.200z"
+                    fill={on ? '#4aa3ff' : '#5f7890'}
+                />
+            </g>
             <path
                 d="M13.3 13.6v2.4M16.7 13.6v2.4M20 13.6v2.4M23.3 13.6v2.4M26.7 13.6v2.4"
-                strokeWidth={1.5}
-            />
-            <path d="M10 20h20" />
-            <path
-                d="M15 29h10"
-                opacity={0.4}
+                strokeWidth={1}
+                stroke="#aab3bb"
             />
             <path
                 className="zh-a-bef zh-bef-d0"

@@ -15,7 +15,7 @@ const NOTICE_MS = 6_000;
 const CSS = `
 .zf-wb{display:flex;align-items:center;gap:9px;min-width:0}
 .zf-sym{width:40px;height:40px;border-radius:10px;display:flex;align-items:center;justify-content:center;background:var(--sw-off-bg,#333338);border:1px solid var(--sw-off-bd,#44444a);color:var(--sw-off-fg,#cfccc3);flex:none}
-.zf-sym svg{width:30px;height:30px;overflow:visible}
+.zf-sym svg{width:35px;height:35px;overflow:visible}
 .zf-txt{flex:1;min-width:0}
 .zf-txt b{font-size:12px;font-weight:600;display:block;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .zf-txt span{font-size:10.5px;color:var(--text-2,#a3a19a);white-space:nowrap;display:block;overflow:hidden;text-overflow:ellipsis}
@@ -35,29 +35,22 @@ const CSS = `
 .zf-wb.offline .zf-txt span,.zf-wb.fehler .zf-txt span,.zf-wb .zf-txt span.hinweis{color:var(--warn-fg,#ffb3b3)}
 @keyframes zf-glimm{50%{box-shadow:0 0 10px rgba(111,224,138,.35)}}
 .zf-wbx{transition:transform .5s ease}
-.zf-wb.frei .zf-wbx{transform:translateX(3px)}
-.zf-wbx .gh{fill:#3b3b41;stroke:currentColor;stroke-width:1.2}
-.zf-wbx .leiste{fill:#55555c;transition:fill .4s}
-.zf-wbx .lauf{fill:#d9ffe3;opacity:0}
-.zf-wbx .blitz{fill:#55555c;transition:fill .4s}
-.zf-wbx .buchse{fill:none;stroke:currentColor;stroke-width:1}
-.zf-wbx .kabel{fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-dasharray:14;stroke-dashoffset:14;transition:stroke-dashoffset .9s ease}
-.zf-wbx .stecker{fill:currentColor;stroke:currentColor;stroke-width:.9;stroke-linecap:round;opacity:0;transition:opacity .3s .7s}
-.zf-wbx .fluss{fill:none;stroke:#d9ffe3;stroke-width:1.8;stroke-linecap:round;stroke-dasharray:.01 3.2;opacity:0}
-.zf-wb.frei .leiste{animation:zf-ruhe 4s ease-in-out infinite}
-.zf-wb.bereit .blitz,.zf-wb.warte .blitz{fill:var(--sw-on,#f2c14e)}
-.zf-wb.laedt .blitz{fill:var(--st-led,#6fe08a);animation:zf-zuck 1.4s ease-in-out infinite;transform-origin:9px 11.5px}
+.zf-wb.frei .zf-wbx,.zf-wb.offline .zf-wbx,.zf-wb.fehler .zf-wbx{transform:translateX(3px)}
+.zf-wbx .leiste{fill:#2a3036;transition:fill .4s}
+.zf-wbx .ruhe{fill:#fff;opacity:0}
+.zf-wbx .lauf{fill:#d6ebff;opacity:0}
+.zf-wbx .kabel{fill:none;stroke:#cfd5da;stroke-width:1.6;stroke-linecap:round;stroke-dasharray:14;stroke-dashoffset:14;transition:stroke-dashoffset .9s ease}
+.zf-wbx .stecker{fill:#cfd5da;stroke:#cfd5da;stroke-width:.9;stroke-linecap:round;opacity:0;transition:opacity .3s .7s}
+.zf-wbx .fluss{fill:none;stroke:#2f8bff;stroke-width:1.8;stroke-linecap:round;stroke-dasharray:.01 3.2;opacity:0}
+.zf-wb.frei .ruhe{opacity:1}
 .zf-wb.bereit .kabel,.zf-wb.laedt .kabel,.zf-wb.warte .kabel{stroke-dashoffset:0}
 .zf-wb.bereit .stecker,.zf-wb.laedt .stecker,.zf-wb.warte .stecker{opacity:1}
-.zf-wb.bereit .leiste{fill:var(--sw-on,#f2c14e);animation:zf-gelb 1.8s ease-in-out infinite}
-.zf-wb.warte .leiste{fill:var(--sw-on,#f2c14e)}
-.zf-wb.laedt .leiste{fill:#2f7a45}
-.zf-wb.laedt .lauf{opacity:1;animation:zf-hoch 1.4s linear infinite}
+.zf-wb.bereit .leiste,.zf-wb.warte .leiste{fill:#fff}
+.zf-wb.laedt .leiste{fill:#2f8bff}
+.zf-wb.fehler .leiste{fill:#ff4a4f}
+.zf-wb.laedt .lauf{opacity:1;animation:zf-hoch 1.8s linear infinite}
 .zf-wb.laedt .fluss{opacity:1;animation:zf-fliessen .8s linear infinite}
-@keyframes zf-zuck{50%{transform:scale(1.15);filter:drop-shadow(0 0 1.5px #b8f5c7)}}
-@keyframes zf-ruhe{50%{fill:#7a7a82}}
-@keyframes zf-gelb{50%{fill:#7a6427}}
-@keyframes zf-hoch{from{transform:translateX(-3px)}to{transform:translateX(8px)}}
+@keyframes zf-hoch{from{transform:translateY(3px)}to{transform:translateY(-9px)}}
 @keyframes zf-fliessen{to{stroke-dashoffset:-3.21}}
 .zf-wb button{font-family:${fonts.text}}
 .zf.zf-still .zf-wb .zf-spin,.za.za-still .zf-wb .zf-spin{animation:zh-spinner .8s linear infinite!important}
@@ -74,10 +67,15 @@ export function ensureWallboxStyles(): void {
     document.head.appendChild(style);
 }
 
-/** Wallbox: case with light bar, flash, socket, cable to the plug on the right */
+/**
+ * Easee charger, drawn after the original: shield with a bright front, vertical light strip, socket at the bottom.
+ * The strip speaks the language of the real one: two white lights = free, white = car connected, blue = charging,
+ * red = error, dark = no connection.
+ */
 function WallboxIcon({ n }: { n: number }): React.JSX.Element {
-    const cable = 'M9 17.6v1.4q0 2.6 2.6 2.6h7.2';
-    const clip = `zf-lc-${n}-${React.useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+    const cable = 'M8.5 19v.8q0 2.2 2.4 2.200h7.6';
+    const id = `zf-lc-${n}-${React.useId().replace(/[^a-zA-Z0-9]/g, '')}`;
+    const strip = { x: 7.75, y: 4.6, width: 1.5, height: 7.6, rx: 0.75 };
     return (
         <svg
             className="zf-wbx"
@@ -85,52 +83,75 @@ function WallboxIcon({ n }: { n: number }): React.JSX.Element {
             aria-hidden
         >
             <defs>
-                <clipPath id={clip}>
-                    <rect
-                        x={5.5}
-                        y={4.2}
-                        width={7}
-                        height={1.8}
-                        rx={0.9}
-                    />
+                <clipPath id={id}>
+                    <rect {...strip} />
                 </clipPath>
+                <linearGradient
+                    id={`${id}s`}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                >
+                    <stop
+                        offset="0"
+                        stopColor="#7d878f"
+                    />
+                    <stop
+                        offset="1"
+                        stopColor="#4c555c"
+                    />
+                </linearGradient>
+                <linearGradient
+                    id={`${id}f`}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                >
+                    <stop
+                        offset="0"
+                        stopColor="#d3d8dc"
+                    />
+                    <stop
+                        offset="1"
+                        stopColor="#9aa3aa"
+                    />
+                </linearGradient>
             </defs>
-            <rect
-                className="gh"
-                x={3}
-                y={1.8}
-                width={12}
-                height={17.2}
-                rx={3.2}
+            <path
+                d="M3.9 .8H13.100L14.6 1.500Q15.4 1.9 15.4 2.800L15.2 13.700Q15.2 14.7 14.4 15.200L10.6 17.600H6.400L2.6 15.200Q1.8 14.7 1.8 13.700L1.6 2.800Q1.6 1.9 2.4 1.500Z"
+                fill={`url(#${id}s)`}
+            />
+            <path
+                d="M3.9 .8H13.100L9.9 16.300H7.100Z"
+                fill={`url(#${id}f)`}
+            />
+            <path
+                d="M7 15.700H10Q10.8 15.7 10.8 16.600V17.900Q10.8 19.3 8.5 19.300T6.2 17.900V16.600Q6.2 15.7 7 15.700Z"
+                fill="#14181c"
             />
             <rect
                 className="leiste"
-                x={5.5}
-                y={4.2}
-                width={7}
-                height={1.8}
-                rx={0.9}
+                {...strip}
             />
-            <g clipPath={`url(#${clip})`}>
+            <g clipPath={`url(#${id})`}>
+                <rect
+                    className="ruhe"
+                    x={7.75}
+                    y={9.8}
+                    width={1.5}
+                    height={2.4}
+                />
                 <rect
                     className="lauf"
-                    x={5.5}
-                    y={4.2}
-                    width={2.6}
-                    height={1.8}
-                    rx={0.9}
+                    x={7.75}
+                    y={10}
+                    width={1.5}
+                    height={2.6}
+                    rx={0.75}
                 />
             </g>
-            <path
-                className="blitz"
-                d="M9.9 7.6 7.2 11.9h2.1l-.7 3.4 2.9-4.5H9.4z"
-            />
-            <circle
-                className="buchse"
-                cx={9}
-                cy={16.6}
-                r={0.9}
-            />
             <path
                 className="kabel"
                 d={cable}
@@ -141,7 +162,7 @@ function WallboxIcon({ n }: { n: number }): React.JSX.Element {
             />
             <path
                 className="stecker"
-                d="M18.6 20.2h2.6a.8.8 0 0 1 .8.8v1.2a.8.8 0 0 1-.8.8h-2.6z M22 20.9h1.3 M22 22.3h1.3"
+                d="M18.6 20.600h2.600a.8.8 0 0 1 .8.8v1.200a.8.8 0 0 1-.8.8h-2.600z M22 21.300h1.3 M22 22.700h1.3"
             />
         </svg>
     );

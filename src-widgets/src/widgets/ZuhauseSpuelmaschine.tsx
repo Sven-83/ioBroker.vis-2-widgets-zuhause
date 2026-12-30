@@ -14,7 +14,7 @@ import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 import { Icon } from '../components/Icon';
 import { Scaled } from '../components/Scaled';
 import { HINT_ICON, SpuelPopup } from '../components/SpuelPopup';
-import { TILE_BASE, Tile } from '../components/Tile';
+import { Stapel, TILE_BASE, Tile } from '../components/Tile';
 import {
     activeHints,
     activeOptions,
@@ -36,7 +36,7 @@ import {
     shownHint,
     tileSub,
 } from '../lib/spuelmaschine';
-import { ensureStyles, fonts, v } from '../lib/theme';
+import { ensureStyles, v } from '../lib/theme';
 import { MOTION_FIELDS, PREFIX, SET_INFO, motionAllowed, motionClass } from '../lib/vis';
 import { StateWatcher } from '../lib/watch';
 
@@ -249,16 +249,7 @@ export default class ZuhauseSpuelmaschine extends (window.visRxWidget as typeof 
             />
         );
         const body = (
-            <span
-                style={{
-                    display: 'flex',
-                    flexDirection: 'column',
-                    alignItems: 'center',
-                    gap: 4,
-                    fontFamily: fonts.text,
-                    opacity: offline ? 0.5 : 1,
-                }}
-            >
+            <Stapel blass={offline}>
                 {ph === 'laeuft' ? (
                     <span
                         style={{
@@ -317,7 +308,7 @@ export default class ZuhauseSpuelmaschine extends (window.visRxWidget as typeof 
                         )}
                     </span>
                 ) : null}
-            </span>
+            </Stapel>
         );
         const badge = hint ? (
             <span
@@ -451,6 +442,7 @@ export default class ZuhauseSpuelmaschine extends (window.visRxWidget as typeof 
                             look={active ? 'status-on' : 'status-off'}
                             label=""
                             hideEmptyLabel
+                            frei
                             ariaLabel={`${name}, ${status}`}
                             title={status}
                             icon={body}

@@ -70,26 +70,60 @@ const GLOW: Partial<Record<TileArt, string>> = {
 };
 
 function PulsIcon({ flat, fast }: { flat: boolean; fast: boolean }): React.JSX.Element {
+    const id = React.useId().replace(/[^\w-]/g, '');
     return (
         <svg
-            viewBox="0 0 40 26"
-            width={36}
-            height={23}
+            viewBox="0 0 40 30"
+            width={38}
+            height={28.5}
             fill="none"
             stroke="currentColor"
-            strokeWidth={1.6}
+            strokeWidth={2}
             strokeLinecap="round"
             strokeLinejoin="round"
             aria-hidden
             style={{ overflow: 'visible' }}
         >
+            <defs>
+                <linearGradient
+                    id={id}
+                    x1="0"
+                    y1="0"
+                    x2="0"
+                    y2="1"
+                >
+                    <stop
+                        offset="0"
+                        stopColor="#e9edf0"
+                    />
+                    <stop
+                        offset="1"
+                        stopColor="#929ca5"
+                    />
+                </linearGradient>
+            </defs>
+            <path
+                d="M15 25h10l1.500 4h-13z"
+                fill="#7b858e"
+                stroke="none"
+            />
             <rect
-                x={1}
-                y={1}
-                width={38}
-                height={24}
-                rx={5}
-                opacity={0.45}
+                x={0}
+                y={0}
+                width={40}
+                height={26}
+                rx={4.5}
+                fill={`url(#${id})`}
+                stroke="none"
+            />
+            <rect
+                x={2.4}
+                y={2.4}
+                width={35.2}
+                height={21.2}
+                rx={2.6}
+                fill="#0d1713"
+                stroke="none"
             />
             {flat ? (
                 <path d="M5 14 h30" />
@@ -312,7 +346,7 @@ export default class ZuhauseSystem extends (window.visRxWidget as typeof VisRxWi
                         position: 'absolute',
                         left: 4,
                         right: 4,
-                        bottom: 8,
+                        bottom: 6,
                         textAlign: 'center',
                         font: `500 10.5px ${fonts.text}`,
                         color: view.art === 'rot' ? v('warn-fg') : v('text-2'),

@@ -1,8 +1,8 @@
 /*
  * VIS-2 widget "Tablets": battery of up to three wall tablets and the reception of their charging plugs.
- * Look (decided 12.12.2026, "rings with a bolt"): one ring per tablet, green = on battery, gold with a light
- * running round = charging, red = problem; the bolt in the middle is lit while any tablet charges. Nothing
- * blinks. The tile shows only whether there is reception, the signal strength is in the popup.
+ * Look (decided 30.12.2026, "smooth rings"): one ring per tablet, green = on battery, gold with a bolt and a
+ * light running round = charging, red = problem. The letter sits on a disc at the ring. Nothing blinks. A red
+ * sign appears only when the plug has no reception, the signal strength is in the popup.
  * The widget only reads, the charging script switches.
  */
 import React from 'react';
@@ -10,7 +10,7 @@ import React from 'react';
 import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetState } from '@iobroker/types-vis-2';
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
-import { Empfang, ensureTabletStyles, FARBE, LadeRing, ZAHL } from '../components/LadeRing';
+import { ensureTabletStyles, FARBE, LadeRing, ZAHL } from '../components/LadeRing';
 import { Scaled } from '../components/Scaled';
 import { TabletsPopup } from '../components/TabletsPopup';
 import { TILE_BASE, Tile } from '../components/Tile';
@@ -26,8 +26,8 @@ import { ensureStyles, fonts, v } from '../lib/theme';
 import { MOTION_FIELDS, motionAllowed, motionClass, PREFIX, SET_INFO } from '../lib/vis';
 import { StateWatcher } from '../lib/watch';
 
-const R = 18.6;
-const DICKE = 3.5;
+const R = 17;
+const DICKE = 4;
 /** centres of the rings inside the border (85 × 85) for one, two and three tablets */
 const MITTEN: Record<number, [number, number][]> = {
     1: [[42.5, 42.5]],
@@ -41,8 +41,6 @@ const MITTEN: Record<number, [number, number][]> = {
         [42.5, 61.8],
     ],
 };
-const BLITZ: Record<number, [number, number] | undefined> = { 2: [42.5, 15], 3: [42.5, 36.4] };
-
 interface TabletsRxData {
     geraete: string;
     label: string;
@@ -79,21 +77,62 @@ function Ring({ t, i, mitte }: { t: TabletView; i: number; mitte: [number, numbe
                 dicke={DICKE}
                 versatz={i / 3}
             />
-            <span style={{ font: `600 8px/8px ${fonts.text}`, color: '#a9e6bd' }}>{t.kurz}</span>
-            <span
-                style={{
-                    font: `600 ${t.akku === 100 ? 15 : 18}px/15px ${fonts.numbers}`,
-                    color: ZAHL[t.art],
-                    textShadow: `0 0 6px ${FARBE[t.art]}aa`,
-                    margin: '1px 0 1.5px',
-                }}
+            {/* above the ring: number, bolt while charging, letter, missing reception */}
+            <svg
+                viewBox={`${-g / 2} ${-g / 2} ${g} ${g}`}
+                aria-hidden
+                style={{ position: 'absolute', inset: 0, width: '100%', height: '100%', overflow: 'visible' }}
             >
-                {t.akku ?? '–'}
-            </span>
-            <Empfang
-                da={t.empfang}
-                size={8.5}
-            />
+                <text
+                    y={t.art === 'laedt' ? 2.6 : 0.6}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={ZAHL[t.art]}
+                    style={{ font: `700 ${t.akku === 100 ? 14 : 17}px ${fonts.numbers}` }}
+                >
+                    {t.akku ?? '–'}
+                </text>
+                {t.art === 'laedt' ? (
+                    <path
+                        transform="translate(0 -9.4) scale(1.25)"
+                        d="M.8-3L-1.8.5H-.2L-.8 3L1.8-.5H.2Z"
+                        fill={FARBE.laedt}
+                    />
+                ) : null}
+                <circle
+                    cx={-13}
+                    cy={12}
+                    r={5.6}
+                    fill={t.art === 'problem' ? '#d8363d' : t.art === 'laedt' ? FARBE.laedt : '#eef1f3'}
+                />
+                <text
+                    x={-13}
+                    y={12.3}
+                    textAnchor="middle"
+                    dominantBaseline="central"
+                    fill={t.art === 'problem' ? '#fff' : '#1b2027'}
+                    style={{ font: `700 ${t.kurz.length > 1 ? 6 : 8}px ${fonts.text}` }}
+                >
+                    {t.kurz}
+                </text>
+                {t.empfang === false ? (
+                    <g transform="translate(13 -12)">
+                        <circle
+                            r={5.8}
+                            fill="#e5484d"
+                            stroke="#fff"
+                            strokeWidth={0.7}
+                        />
+                        <path
+                            d="M-3.2-.7Q0-3.400 3.200-.7M-1.500 1.200Q0 0 1.500 1.200M0 3h.01M-3-3.200L3 3.200"
+                            fill="none"
+                            stroke="#fff"
+                            strokeWidth={1.1}
+                            strokeLinecap="round"
+                        />
+                    </g>
+                ) : null}
+            </svg>
         </span>
     );
 }
@@ -204,10 +243,8 @@ export default class ZuhauseTablets extends (window.visRxWidget as typeof VisRxW
         const name = d.label || 'Tablets';
         const liste = this.tablets().map(c => tabletView(c, id => this.watcher?.snapshot(id)?.val));
         const rot = liste.some(t => t.art === 'problem');
-        const laedt = liste.some(t => t.art === 'laedt');
         const stufe = motionClass(d.animationStufe, d.nachtAus, new Date(this.state.zhNow));
         const levelClass = motionAllowed(stufe) && d.animation === 'keine' ? `${stufe} zh-tab-still` : stufe;
-        const blitz = BLITZ[liste.length];
         const text = zusammenfassung(liste);
 
         const overlay = liste.length ? (
@@ -220,28 +257,6 @@ export default class ZuhauseTablets extends (window.visRxWidget as typeof VisRxW
                         mitte={MITTEN[liste.length][i]}
                     />
                 ))}
-                {blitz ? (
-                    <svg
-                        viewBox="-2 -3.2 4 6.4"
-                        width={5}
-                        height={8}
-                        aria-hidden
-                        style={{
-                            position: 'absolute',
-                            left: blitz[0] - 2.5,
-                            top: blitz[1] - 4,
-                            overflow: 'visible',
-                            opacity: laedt ? 1 : 0.35,
-                            transition: 'opacity 1s',
-                            filter: laedt ? 'drop-shadow(0 0 2.5px #ffc53d)' : undefined,
-                        }}
-                    >
-                        <path
-                            d="M.8-3L-1.8.5H-.2L-.8 3L1.8-.5H.2Z"
-                            fill={laedt ? '#ffd15c' : '#6fa984'}
-                        />
-                    </svg>
-                ) : null}
             </span>
         ) : undefined;
 
@@ -254,9 +269,7 @@ export default class ZuhauseTablets extends (window.visRxWidget as typeof VisRxW
                             surface={
                                 liste.length
                                     ? {
-                                          background: rot
-                                              ? 'radial-gradient(circle at 50% 35%, #2d1417, #100607)'
-                                              : 'radial-gradient(circle at 50% 35%, #13231a, #070c09)',
+                                          background: rot ? v('warn-bg') : v('st-on-bg'),
                                           border: `1.5px solid ${rot ? v('warn-bd') : v('st-on-bd')}`,
                                       }
                                     : undefined

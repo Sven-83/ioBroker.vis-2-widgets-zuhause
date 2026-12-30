@@ -15,7 +15,7 @@ import type { RxRenderWidgetProps, RxWidgetInfo, VisRxWidgetProps, VisRxWidgetSt
 import type VisRxWidget from '@iobroker/types-vis-2/visRxWidget';
 
 import { Scaled } from '../components/Scaled';
-import { TILE_BASE, Tile } from '../components/Tile';
+import { BILD_HOEHE, BILD_TOP, NAME_TOP, TILE_BASE, Tile } from '../components/Tile';
 import { ensureWeihnachtStyles, KreisIcon, MiniIcon } from '../components/WeihnachtIcons';
 import { WeihnachtPopup, type WeihnachtKreis } from '../components/WeihnachtPopup';
 import { ACK_TIMEOUT_MS } from '../lib/model';
@@ -486,27 +486,49 @@ export default class ZuhauseWeihnacht extends (window.visRxWidget as typeof VisR
                                 className={`zh-wn-layer${i === shown ? ' zh-wn-show' : ''}${ons[i] ? ' zh-wn-on' : ''}`}
                                 style={{ color: ons[i] ? v('sw-on-fg') : undefined }}
                             >
-                                <span style={{ display: 'flex', opacity: ons[i] ? 1 : 0.6 }}>
+                                <span
+                                    style={{
+                                        position: 'absolute',
+                                        left: 0,
+                                        right: 0,
+                                        top: BILD_TOP,
+                                        height: BILD_HOEHE,
+                                        display: 'flex',
+                                        alignItems: 'center',
+                                        justifyContent: 'center',
+                                        opacity: ons[i] ? 1 : 0.6,
+                                    }}
+                                >
                                     <KreisIcon
                                         kreis={c.key}
                                         on={ons[i]}
                                     />
                                 </span>
-                                <span style={{ lineHeight: 1.1 }}>{c.short}</span>
+                                <span style={{ position: 'absolute', top: NAME_TOP, lineHeight: 1.1 }}>{c.short}</span>
                             </span>
                         );
                     })}
                 {this.state.zhPending[shown] ? null : (
-                    <span style={{ position: 'absolute', right: 6, top: 6, display: 'flex', gap: 2 }}>
-                        {KREISE.filter((_, i) => ons[i] && this.configured(i)).map(c => (
-                            <span
-                                key={c.key}
-                                className="zh-wn-badge"
-                                style={{ display: 'flex', color: lit ? v('sw-on-fg') : v('sw-on') }}
-                            >
-                                <MiniIcon kreis={c.key} />
-                            </span>
-                        ))}
+                    <span style={{ position: 'absolute', right: 5, top: 5, display: 'flex', gap: 1 }}>
+                        {/* always the other circuits (the shown one is the big picture): coloured = on, grey = off */}
+                        {KREISE.map((c, i) => ({ ...c, i }))
+                            .filter(c => c.i !== shown && this.configured(c.i))
+                            .map(c => (
+                                <span
+                                    key={c.key}
+                                    className="zh-wn-badge"
+                                    style={{
+                                        display: 'flex',
+                                        transition: 'opacity .4s, filter .4s',
+                                        ...(ons[c.i] ? null : { filter: 'grayscale(1)', opacity: 0.38 }),
+                                    }}
+                                >
+                                    <MiniIcon
+                                        kreis={c.key}
+                                        size={15}
+                                    />
+                                </span>
+                            ))}
                     </span>
                 )}
                 <span

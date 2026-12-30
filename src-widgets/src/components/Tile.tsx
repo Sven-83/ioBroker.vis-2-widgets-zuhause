@@ -9,6 +9,11 @@ import { fonts, v } from '../lib/theme';
 
 export const TILE_BASE = 88;
 
+/* Fixed places, so pictures and names of a row stand on one line, no matter how much text a tile has. */
+export const BILD_TOP = 7;
+export const BILD_HOEHE = 44;
+export const NAME_TOP = 53;
+
 const LOOK_STYLE: Record<TileLook, React.CSSProperties> = {
     'switch-off': { background: v('sw-off-bg'), border: `1px solid ${v('sw-off-bd')}`, color: v('sw-off-fg') },
     'switch-on': { background: v('sw-on'), border: `1px solid ${v('sw-on')}`, color: v('sw-on-fg') },
@@ -61,6 +66,8 @@ export interface TileProps {
     ariaLabel?: string;
     /** small line at the bottom edge (e.g. humidity); icon and label keep their place */
     sub?: string;
+    /** the icon brings its own layout (Stapel, camera rings) and is only centred */
+    frei?: boolean;
     /** leaves out an empty label, so the icon sits in the middle */
     hideEmptyLabel?: boolean;
     /** drawn on top of the tile, e.g. a timer ring */
@@ -115,6 +122,67 @@ export function DiagBadge({ d, right, title }: { d: string; right: number; title
     );
 }
 
+const NAME_PLATZ: React.CSSProperties = {
+    position: 'absolute',
+    top: NAME_TOP,
+    left: '50%',
+    transform: 'translateX(-50%)',
+    width: 'max-content',
+};
+
+/** Picture with its own text lines below (appliances): same places as in the other tiles */
+export function Stapel({
+    children,
+    blass,
+}: {
+    children: [React.ReactNode, ...React.ReactNode[]];
+    blass?: boolean;
+}): React.JSX.Element {
+    const [bild, ...text] = children;
+    return (
+        <span
+            style={{
+                position: 'relative',
+                width: TILE_BASE - 3,
+                height: TILE_BASE - 3,
+                fontFamily: fonts.text,
+                opacity: blass ? 0.5 : 1,
+            }}
+        >
+            <span
+                style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: BILD_TOP,
+                    height: BILD_HOEHE,
+                    display: 'flex',
+                    alignItems: 'center',
+                    justifyContent: 'center',
+                }}
+            >
+                {bild}
+            </span>
+            <span
+                style={{
+                    position: 'absolute',
+                    left: 0,
+                    right: 0,
+                    top: NAME_TOP,
+                    display: 'flex',
+                    flexDirection: 'column',
+                    alignItems: 'center',
+                    gap: 2,
+                    lineHeight: 1.1,
+                    whiteSpace: 'nowrap',
+                }}
+            >
+                {React.Children.toArray(text)}
+            </span>
+        </span>
+    );
+}
+
 export function Tile(p: TileProps): React.JSX.Element {
     const look = LOOK_STYLE[p.look];
     const onLook = p.look === 'switch-on';
@@ -139,6 +207,8 @@ export function Tile(p: TileProps): React.JSX.Element {
             />,
         );
     }
+    // the warning signs need the bottom right corner: picture and name move up a little
+    const hoch = diag.length ? 6 : 0;
     return (
         <div
             role={p.clickable ? 'button' : undefined}
@@ -188,11 +258,28 @@ export function Tile(p: TileProps): React.JSX.Element {
                 />
             ) : null}
             {p.overlay}
-            <span style={{ position: 'relative', display: 'flex' }}>{p.icon}</span>
+            <span
+                style={
+                    p.frei
+                        ? { position: 'relative', display: 'flex' }
+                        : {
+                              position: 'absolute',
+                              left: 0,
+                              right: 0,
+                              top: BILD_TOP - hoch,
+                              height: BILD_HOEHE,
+                              display: 'flex',
+                              alignItems: 'center',
+                              justifyContent: 'center',
+                          }
+                }
+            >
+                {p.icon}
+            </span>
             {p.notice && !p.alarm ? (
                 <span
                     style={{
-                        position: 'relative',
+                        ...(p.frei ? { position: 'relative' } : { ...NAME_PLATZ, top: NAME_TOP - hoch }),
                         maxWidth: TILE_BASE - 6,
                         boxSizing: 'border-box',
                         padding: '1px 4px',
@@ -211,7 +298,7 @@ export function Tile(p: TileProps): React.JSX.Element {
             ) : p.label || !p.hideEmptyLabel ? (
                 <span
                     style={{
-                        position: 'relative',
+                        ...(p.frei ? { position: 'relative' } : { ...NAME_PLATZ, top: NAME_TOP - hoch }),
                         maxWidth: TILE_BASE - 8,
                         overflow: 'hidden',
                         textOverflow: 'ellipsis',
