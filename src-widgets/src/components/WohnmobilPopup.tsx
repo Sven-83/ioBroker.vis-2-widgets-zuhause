@@ -11,6 +11,8 @@ import { MultiplusKnoepfe } from './MultiplusKnoepfe';
 import { useSchmal } from './Schmal';
 
 const IDLE_MS = 60_000;
+/** the adapter reads live for 3 minutes after each request */
+const LIVE_MS = 60_000;
 const RING = 146;
 const R = 62;
 const UMFANG = 2 * Math.PI * R;
@@ -158,6 +160,8 @@ export function WohnmobilPopup(p: {
     pending: boolean;
     error: string;
     onMode: (mode: CamperMode) => void;
+    /** asks the adapter for live values, repeated while the popup is open */
+    onLive: () => void;
     onClose: () => void;
 }): React.JSX.Element {
     const { view } = p;
@@ -167,13 +171,25 @@ export function WohnmobilPopup(p: {
     const flach = view.control && !schmal;
     const [gross, setGross] = React.useState(!p.motion);
     React.useEffect(() => restart(IDLE_MS), [restart]);
+    const { onLive } = p;
+    React.useEffect(() => {
+        onLive();
+        const id = setInterval(onLive, LIVE_MS);
+        return () => clearInterval(id);
+    }, [onLive]);
     React.useEffect(() => {
         const id = requestAnimationFrame(() => setGross(true));
         return () => cancelAnimationFrame(id);
     }, []);
     return (
         <Frame
-            kind={view.online ? `STAND ${view.stand}` : `OFFLINE · STAND ${view.stand}`}
+            kind={
+                view.live
+                    ? `LIVE · ${view.stand}`
+                    : view.online
+                      ? `STAND ${view.stand}`
+                      : `OFFLINE · STAND ${view.stand}`
+            }
             title="Wohnmobil"
             label="Wohnmobil"
             width={960}

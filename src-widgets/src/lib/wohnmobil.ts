@@ -31,6 +31,7 @@ export const CAMPER_DP = [
     'control.enabled',
     'control.error',
     'shore.connected',
+    'live.active',
 ] as const;
 
 const TANK_DP = ['name', 'level', 'remaining', 'type'] as const;
@@ -160,6 +161,8 @@ export interface CamperView {
     shore: boolean | null;
     /** switching is allowed in the adapter */
     control: boolean;
+    /** values arrive directly from the vehicle right now */
+    live: boolean;
     /** time of the newest value as text */
     stand: string;
     volt: string;
@@ -299,6 +302,7 @@ export function camperView(
         mode,
         shore: typeof shore === 'boolean' ? shore : null,
         control: val('control.enabled') === true,
+        live: online && val('live.active') === true,
         stand,
         volt,
         chips,

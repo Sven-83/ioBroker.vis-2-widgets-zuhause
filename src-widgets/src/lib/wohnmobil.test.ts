@@ -158,4 +158,11 @@ describe('wohnmobil', () => {
             '8 T 22 h',
         ]);
     });
+
+    it('counts as live only while the adapter says so and the camper is online', () => {
+        assert.equal(view().live, false);
+        assert.equal(view({ 'live.active': true }).live, true);
+        assert.equal(view({ 'live.active': true, online: false }).live, false);
+        assert.ok(camperIds('vrm-monitor.0', SENSORS).includes('vrm-monitor.0.live.active'));
+    });
 });

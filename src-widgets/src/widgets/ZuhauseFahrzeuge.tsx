@@ -490,6 +490,13 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
         });
     }
 
+    /** older adapters have no live values: nothing to ask for */
+    private onLive = (): void => {
+        if (!this.props.editMode && typeof this.camperWatcher?.val(`${this.camperInst}.live.active`) === 'boolean') {
+            this.props.context.setValue(`${this.camperInst}.live.request`, true);
+        }
+    };
+
     private onMode = (mode: CamperMode): void => {
         if (this.props.editMode || this.command) {
             return;
@@ -829,6 +836,7 @@ export default class ZuhauseFahrzeuge extends (window.visRxWidget as typeof VisR
                         pending={this.camperPending()}
                         error={this.state.zfError}
                         onMode={this.onMode}
+                        onLive={this.onLive}
                         onClose={() => this.setState({ zfCamper: false, zfError: '' })}
                     />
                 ) : null}
