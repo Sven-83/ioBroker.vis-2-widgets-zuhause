@@ -5,6 +5,7 @@
  * Coordinates are in the units of the SVG viewBox, so the values of the drafts (LAMPS, SOCK, DEV ...)
  * can be taken over unchanged.
  */
+import type { ScheibeZustand } from './melderform';
 import { formatValue, isOn, lowBattery, noReception } from './model';
 
 export const DEVICE_TYPES = [
@@ -340,6 +341,8 @@ export interface PinState {
     led?: boolean;
     /** window: closed, tilted or open */
     fenster?: FensterZustand;
+    /** vibration detector: pane whole or cracked */
+    scheibe?: ScheibeZustand;
     /** text of the alarm state (RAUCH / ALARM / BRUCH / WASSER) */
     alarmText?: string;
 }
@@ -413,6 +416,7 @@ function reportedState(d: PlanDevice, val: ValueOf, lang: string): PinState {
                 label: '',
                 animate: on,
                 alarmText: on ? 'BRUCH' : undefined,
+                scheibe: on ? 'riss' : 'ruhig',
             };
         case 'sirene':
             return {

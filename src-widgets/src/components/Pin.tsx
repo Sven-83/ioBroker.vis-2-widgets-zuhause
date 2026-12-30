@@ -8,6 +8,7 @@ import type { DeviceType, PinLook, PinState } from '../lib/plan';
 import { fonts, v } from '../lib/theme';
 import { FensterBild } from './FensterBild';
 import { Icon } from './Icon';
+import { MelderBild } from './MelderBild';
 
 const LOOKS: Record<PinLook, React.CSSProperties> = {
     on: {
@@ -133,7 +134,8 @@ export function Pin(p: PinProps): React.JSX.Element {
         p.state.alarmText === 'ALARM' && p.typ === 'rauchmelder'
             ? { name: 'sirene', on: true }
             : pinIcon(p.typ, p.on, p.ownIcon);
-    const flash = FLASH[p.state.look];
+    // the cracked pane shows the state by itself, no flashing behind it
+    const flash = p.state.scheibe ? undefined : FLASH[p.state.look];
     const iconSize = Math.round(size * (p.typ === 'lampe' || p.typ === 'dimmer' ? 0.6 : 0.58));
     return (
         <div
@@ -212,6 +214,13 @@ export function Pin(p: PinProps): React.JSX.Element {
                         size={Math.round(size * 0.77)}
                         animate={p.motion && p.state.animate}
                         klein
+                    />
+                ) : p.state.scheibe ? (
+                    <MelderBild
+                        zustand={p.state.scheibe}
+                        size={Math.round(size * 0.77)}
+                        animate={p.motion && p.state.animate}
+                        stumm={p.state.look === 'off'}
                     />
                 ) : (
                     <Icon

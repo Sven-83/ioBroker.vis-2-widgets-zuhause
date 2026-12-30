@@ -156,6 +156,11 @@ ${face('Zuhause Barlow Condensed', 600, condensed600)}
 .zh-f3-luft{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke:#9fd0ff;stroke-width:1.4;stroke-linecap:round;stroke-linejoin:round}
 @keyframes zh-f3-luft{0%{transform:translate(0,0);opacity:0}30%,60%{opacity:1}100%{transform:translate(var(--zh-x),var(--zh-y));opacity:0}}
 .zh-a-f3-luft{animation:zh-f3-luft 4s ease-in-out infinite}
+.zh-m3 .zh-f3-fluegel:after{display:none}
+.zh-m3-stumm .zh-f3-rahmen,.zh-m3-stumm .zh-f3-fluegel{filter:grayscale(1)}
+.zh-m3-glas{position:absolute;inset:0;width:100%;height:100%;overflow:visible;fill:none;stroke-linecap:round;stroke-linejoin:round}
+@keyframes zh-m3{0%,11%,100%{transform:none}1.5%,5%,8.5%{transform:translate(-.03em,.01em)}3.2%,6.8%,10%{transform:translate(.03em,-.01em)}}
+.zh-a-m3{animation:zh-m3 5s linear infinite}
 .zh-dezent [class*="zh-a-"],.zh-dezent.zh-a-warn{animation-duration:6s!important;opacity:.85}
 .zh-still [class*="zh-a-"],.zh-still.zh-a-warn,.zh-still .zh-alarm-layer{animation:none!important}
 .zh-tile:focus-visible,.zh-btn:focus-visible{outline:2px solid ${TOKENS['sw-on']};outline-offset:2px}

@@ -117,6 +117,9 @@ describe('pin states', () => {
     });
     it('detectors and values', () => {
         assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: true }), 'de').look, 'alarm');
+        assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: true }), 'de').scheibe, 'riss');
+        assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: false }), 'de').scheibe, 'ruhig');
+        assert.equal(pinState(dev({ typ: 'glasbruch' }), values({ a: false }), 'de').look, 'neutral');
         assert.equal(pinState(dev({ typ: 'bewegung' }), values({ a: true }), 'de').look, 'active');
         assert.equal(pinState(dev({ typ: 'wasser' }), values({ a: true }), 'de').look, 'water');
         assert.equal(pinState(dev({ typ: 'thermometer' }), values({ a: 21.94 }), 'de').label, '21,9°');
