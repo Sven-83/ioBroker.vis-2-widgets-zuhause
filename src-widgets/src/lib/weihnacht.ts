@@ -321,7 +321,6 @@ export interface KreisStatus {
     online: boolean;
     hand: boolean;
     handBis: number;
-    nachtTimer: boolean;
     naechsterStart: number;
     /** false = seasonal circuit out of season (run times rest) */
     saison?: boolean;
@@ -346,9 +345,6 @@ export function statusLine(s: KreisStatus, plan: Plan, now: Date, sunsets: (numb
         return 'nicht erreichbar';
     }
     if (s.hand && s.handBis > now.getTime()) {
-        if (s.nachtTimer && s.on) {
-            return `An · Nacht-Timer noch ${Math.max(1, Math.ceil((s.handBis - now.getTime()) / 60000))} min`;
-        }
         return `${s.on ? 'An' : 'Aus'} · Hand bis ${dayTime(s.handBis, now)}`;
     }
     if (s.saison === false) {

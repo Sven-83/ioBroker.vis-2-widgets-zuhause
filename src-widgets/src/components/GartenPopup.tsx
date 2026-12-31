@@ -781,7 +781,7 @@ export function GartenPopup(p: GartenPopupProps): React.JSX.Element {
             label="Gartenbeleuchtung"
             onClose={p.onClose}
             width={590}
-            hint="Hand gilt bis zum nächsten Ausschaltpunkt, sonst bis 23:00 · 23–6 Uhr: 15 min · schließt nach 60 s"
+            hint="Hand gilt bis zum nächsten Ausschaltpunkt, sonst bis 23:00 · danach wieder an: bis zum nächsten Tag · schließt nach 60 s"
         >
             <div
                 onPointerDownCapture={touch}

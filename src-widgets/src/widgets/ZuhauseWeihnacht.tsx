@@ -36,7 +36,7 @@ import {
 const LONG_PRESS_MS = 500;
 const CHANGE_MS = 3000;
 const HOLD_AFTER_TAP_MS = 3000;
-const DATA = ['laufzeiten', 'hand', 'handBis', 'nachtTimer', 'naechsterStart'] as const;
+const DATA = ['laufzeiten', 'hand', 'handBis', 'naechsterStart'] as const;
 const OID_FIELD = ['oidRentier', 'oidLichterkette', 'oidBaum'] as const;
 const none = (): boolean[] => KREISE.map(() => false);
 
@@ -597,7 +597,6 @@ export default class ZuhauseWeihnacht extends (window.visRxWidget as typeof VisR
                         online: onlines[i],
                         hand: this.ack(this.dataId(i, 'hand')) === true,
                         handBis: Number(this.ack(this.dataId(i, 'handBis'))) || 0,
-                        nachtTimer: this.ack(this.dataId(i, 'nachtTimer')) === true,
                         naechsterStart: Number(this.ack(this.dataId(i, 'naechsterStart'))) || 0,
                         saison,
                     },

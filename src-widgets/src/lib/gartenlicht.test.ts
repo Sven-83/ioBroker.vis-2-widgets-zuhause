@@ -86,7 +86,7 @@ describe('gartenlicht', () => {
 
     it('status line of a lamp', () => {
         const now = new Date(2026, 11, 14, 18, 0);
-        const s = { on: true, online: true, hand: false, handBis: 0, nachtTimer: false, naechsterStart: 0 };
+        const s = { on: true, online: true, hand: false, handBis: 0, naechsterStart: 0 };
         const w = [{ start: 987, end: 1320 }];
         const until = new Date(2026, 11, 14, 23, 0).getTime();
         const next = new Date(2026, 11, 15, 16, 27).getTime();
@@ -94,7 +94,7 @@ describe('gartenlicht', () => {
         assert.equal(lampeText(s, [], now), 'an');
         assert.equal(lampeText({ ...s, online: false }, w, now), 'kein Empfang');
         assert.equal(lampeText({ ...s, hand: true, handBis: until }, w, now), 'Hand bis 23:00');
-        assert.equal(lampeText({ ...s, hand: true, handBis: until, nachtTimer: true }, w, now), 'Timer bis 23:00');
+        assert.equal(lampeText({ ...s, hand: true, handBis: next }, w, now), 'bis morgen 16:27');
         assert.equal(lampeText({ ...s, on: false }, w, now), 'aus');
         assert.equal(lampeText({ ...s, on: false, naechsterStart: until }, w, now), 'ab 23:00');
         assert.equal(lampeText({ ...s, on: false, naechsterStart: next }, w, now), 'ab Di 16:27');

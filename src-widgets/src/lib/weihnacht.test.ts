@@ -136,7 +136,7 @@ describe('weihnacht', () => {
     describe('statusLine', () => {
         const now = new Date(2026, 10, 16, 17, 30);
         const plan = parsePlan({ v: 1, tage: every({ start: '17:00', ende: '18:00' }) });
-        const base = { on: false, online: true, hand: false, handBis: 0, nachtTimer: false, naechsterStart: 0 };
+        const base = { on: false, online: true, hand: false, handBis: 0, naechsterStart: 0 };
         const sun = Array.from({ length: 7 }, () => SUN);
         it('running run time', () =>
             assert.equal(statusLine({ ...base, on: true }, plan, now, sun), 'An · Zeitplan bis 18:00'));
@@ -145,10 +145,10 @@ describe('weihnacht', () => {
                 statusLine({ ...base, hand: true, handBis: new Date(2026, 10, 16, 18).getTime() }, plan, now, sun),
                 'Aus · Hand bis 18:00',
             ));
-        it('night timer', () => {
+        it('on again at night: until tomorrow', () => {
             const late = new Date(2026, 10, 16, 23, 20);
-            const s = { ...base, on: true, hand: true, nachtTimer: true, handBis: late.getTime() + 15 * 60000 };
-            assert.equal(statusLine(s, plan, late, sun), 'An · Nacht-Timer noch 15 min');
+            const s = { ...base, on: true, hand: true, handBis: new Date(2026, 10, 17, 22).getTime() };
+            assert.equal(statusLine(s, plan, late, sun), 'An · Hand bis morgen 22:00');
         });
         it('next start tomorrow', () => {
             const s = { ...base, naechsterStart: new Date(2026, 10, 17, 17).getTime() };

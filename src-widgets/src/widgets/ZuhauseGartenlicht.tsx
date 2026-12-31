@@ -33,7 +33,7 @@ import { sunsetWeek, weekdayIndex } from '../lib/weihnacht';
 
 const LONG_PRESS_MS = 500;
 const BASIS = '0_userdata.0.gartenlicht';
-const STATUS = ['hand', 'handBis', 'nachtTimer', 'naechsterStart'] as const;
+const STATUS = ['hand', 'handBis', 'naechsterStart'] as const;
 
 interface GartenRxData {
     basis: string;
@@ -356,7 +356,6 @@ export default class ZuhauseGartenlicht extends (window.visRxWidget as typeof Vi
                 online: this.online(l),
                 hand: st('hand') === true,
                 handBis: Number(st('handBis')) || 0,
-                nachtTimer: st('nachtTimer') === true,
                 naechsterStart: Number(st('naechsterStart')) || 0,
             };
             return {

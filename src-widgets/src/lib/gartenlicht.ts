@@ -199,7 +199,6 @@ export interface LampeStatus {
     online: boolean;
     hand: boolean;
     handBis: number;
-    nachtTimer: boolean;
     naechsterStart: number;
 }
 
@@ -209,7 +208,8 @@ export function lampeText(s: LampeStatus, windows: Window[], now: Date): string 
         return 'kein Empfang';
     }
     if (s.hand && s.handBis > now.getTime()) {
-        return `${s.nachtTimer ? 'Timer' : 'Hand'} bis ${fmtHm(minuteOfDay(new Date(s.handBis)))}`;
+        const bis = new Date(s.handBis);
+        return `${bis.getDate() === now.getDate() ? 'Hand bis' : 'bis morgen'} ${fmtHm(minuteOfDay(bis))}`;
     }
     if (s.on) {
         const m = minuteOfDay(now);
