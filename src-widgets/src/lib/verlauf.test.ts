@@ -3,16 +3,21 @@ import { test } from 'node:test';
 
 import {
     achse,
+    beginn,
     feuchteStufe,
     fmtWert,
+    grenzen,
+    gruppiere,
     laufzeiten,
     naechster,
     ohneRand,
     reihe,
-    schritt,
     seitText,
     stuecke,
+    stundenProTag,
     zeitmarken,
+    ZEITRAEUME,
+    type Zeitraum,
 } from './verlauf';
 
 process.env.TZ = 'Europe/Berlin';
@@ -44,7 +49,6 @@ void test('history answer: null, text and points outside are dropped, sorted', (
         { ts: T - H, val: 41.5 },
     ]);
     assert.deepEqual(reihe('error', 0, T), []);
-    assert.deepEqual([schritt(24), schritt(168)], [600_000, H]);
 });
 
 void test('a pause of more than 3 h interrupts the line', () => {
@@ -84,9 +88,9 @@ void test('axis: round steps, humidity always shows the good range', () => {
 
 void test('time marks: every 4 or 6 h, noon for 7 days', () => {
     const std = (m: number[]): number[] => m.map(t => new Date(t).getHours());
-    assert.deepEqual(std(zeitmarken(T - 24 * H, T, 24, false)), [0, 4, 8, 12, 16, 20]);
-    assert.deepEqual(std(zeitmarken(T - 24 * H, T, 24, true)), [0, 6, 12, 18]);
-    assert.equal(zeitmarken(T - 168 * H, T, 168, true).length, 7);
+    assert.deepEqual(std(zeitmarken(T - 24 * H, T, '24h', false)), [0, 4, 8, 12, 16, 20]);
+    assert.deepEqual(std(zeitmarken(T - 24 * H, T, '24h', true)), [0, 6, 12, 18]);
+    assert.equal(zeitmarken(T - 168 * H, T, '7t', true).length, 7);
 });
 
 void test('nearest point only when close enough', () => {
@@ -117,4 +121,71 @@ void test('values as text', () => {
         ],
         ['37 %', '4,7°', '−2,3°', '0,0°', '–'],
     );
+});
+
+void test('ranges: never more than 2000 steps, long ones start at midnight and split without rest', () => {
+    for (const [z, i] of Object.entries(ZEITRAEUME) as [Zeitraum, (typeof ZEITRAEUME)[Zeitraum]][]) {
+        assert.ok((i.tage * 24 * H) / i.schritt <= 1700, z);
+        if (i.gruppe) {
+            const g = grenzen(z, T);
+            assert.equal(g.length, i.tage / i.gruppe, z);
+            assert.equal(g[0][0], beginn(z, T), z);
+            assert.equal(g[g.length - 1][1], T, z);
+            assert.ok(
+                g.every((x, j) => new Date(x[0]).getHours() === 0 && (!j || g[j - 1][1] === x[0])),
+                z,
+            );
+        } else {
+            assert.equal(T - beginn(z, T), i.tage * 24 * H);
+            assert.deepEqual(grenzen(z, T), []);
+        }
+    }
+});
+
+void test('day and week values: every day counts the same, days without data are missing', () => {
+    const tag = (d: number, h: number): number => new Date(2026, 11, d, h).getTime();
+    const mittel = [
+        { ts: tag(30, 1), val: 40 },
+        { ts: tag(31, 7), val: 60 },
+        { ts: tag(31, 8), val: 60 },
+        { ts: tag(31, 9), val: 60 },
+    ];
+    const extreme = [{ ts: tag(31, 7), val: 85 }];
+    const tage = gruppiere(mittel, extreme, grenzen('1m', T));
+    assert.deepEqual(
+        tage.map(g => [new Date(g.von).getDate(), g.mittel, g.min, g.max]),
+        [
+            [30, 40, 40, 40],
+            [31, 60, 60, 85],
+        ],
+    );
+    const woche = gruppiere(mittel, extreme, grenzen('1j', T));
+    assert.deepEqual(
+        woche.map(g => [g.mittel, g.min, g.max]),
+        [[50, 40, 85]],
+    );
+    assert.deepEqual(gruppiere([], extreme, grenzen('1m', T)), []);
+});
+
+void test('humidifier hours per day: over midnight, week average only over recorded days', () => {
+    const tag = (d: number, h: number): number => new Date(2026, 11, d, h).getTime();
+    const lauf: [number, number][] = [[tag(30, 22), tag(31, 1)]];
+    const seit = tag(30, 12);
+    assert.deepEqual(
+        stundenProTag(lauf, grenzen('1m', T), seit).map(x => x.stunden),
+        [2, 1],
+    );
+    assert.deepEqual(
+        stundenProTag(lauf, grenzen('1j', T), seit).map(x => x.stunden),
+        [1.5],
+    );
+    assert.deepEqual(stundenProTag(lauf, grenzen('1m', T), Infinity), []);
+});
+
+void test('time marks of the long ranges, note with the year', () => {
+    const marken = (z: Zeitraum, schmal: boolean): number => zeitmarken(beginn(z, T), T, z, schmal).length;
+    assert.deepEqual([marken('1m', false), marken('1m', true)], [6, 5]);
+    assert.deepEqual([marken('3m', true), marken('1j', false), marken('1j', true)], [2, 11, 6]);
+    const seit = new Date(2026, 11, 31, 21, 5).getTime();
+    assert.equal(seitText([[{ ts: seit, val: 1 }]], beginn('1j', T), true), 'Aufzeichnung seit 31.12.2026, 21:05 Uhr');
 });

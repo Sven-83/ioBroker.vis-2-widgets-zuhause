@@ -1,6 +1,8 @@
 /*
  * History of temperature and humidity (Sven 31.12.2026): opened by a tap on the card. One line per room,
- * 24 hours or 7 days, the good humidity range behind the lines, on-times of the humidifier below.
+ * 24 hours to 1 year, the good humidity range behind the lines, on-times of the humidifier below. From one month
+ * on the line shows day or week means and the humidifier its hours per day; with a single room shown, the area
+ * around the line reaches from the lowest to the highest value.
  * Folded phone: one column, the chart uses the full width up to the right edge (no names beside the lines,
  * the chips above are the legend).
  */
@@ -8,15 +10,20 @@ import React from 'react';
 
 import {
     achse,
+    beginn,
     FEUCHT_AB,
     fmtWert,
+    grenzen,
+    gruppiere,
     laufzeiten,
     naechster,
-    schritt,
     seitText,
     stuecke,
+    stundenProTag,
     TROCKEN_UNTER,
+    ZEITRAEUME,
     zeitmarken,
+    type Abfrage,
     type Groesse,
     type VPunkt,
     type Zeitraum,
@@ -32,6 +39,8 @@ const STUNDE = 3_600_000;
 /** reading a chart takes longer than switching a lamp */
 const OFFEN_MS = 60_000;
 const NEU_MS = 5 * 60_000;
+/** a line of day or week means is interrupted when more than this many of them are missing */
+const LUECKE_LANG = 1.6 * 24 * STUNDE;
 
 export interface VerlaufRaum {
     name: string;
@@ -46,8 +55,7 @@ export interface VerlaufProps {
     raeume: VerlaufRaum[];
     oidLauf: string;
     laeuft: boolean | null;
-    /** points of a data point; step null = every single change */
-    lade: (oid: string, start: number, ende: number, step: number | null) => Promise<VPunkt[]>;
+    lade: (oid: string, start: number, ende: number, was: Abfrage) => Promise<VPunkt[]>;
     onClose: () => void;
 }
 
@@ -57,6 +65,8 @@ interface Daten {
     start: number;
     ende: number;
     reihen: VPunkt[][];
+    /** lowest and highest values, only for the long ranges */
+    extreme: VPunkt[][];
     lauf: VPunkt[];
 }
 
@@ -71,7 +81,7 @@ function Wahl<T extends string | number>({
 }): React.JSX.Element {
     const schmal = React.useContext(SchmalKontext);
     return (
-        <div style={{ display: 'flex', gap: 6, flex: schmal ? 1 : undefined }}>
+        <div style={{ display: 'flex', gap: schmal ? 4 : 5, flex: schmal ? 1 : undefined }}>
             {werte.map(([w, text]) => (
                 <button
                     key={w}
@@ -82,12 +92,13 @@ function Wahl<T extends string | number>({
                     style={{
                         flex: schmal ? 1 : undefined,
                         height: 44,
-                        padding: schmal ? '0 4px' : '0 18px',
+                        padding: schmal ? 0 : '0 13px',
+                        minWidth: 0,
                         borderRadius: 12,
                         border: `1px solid ${w === akt ? v('sw-on') : v('sw-off-bd')}`,
                         background: w === akt ? v('sw-on') : v('sw-off-bg'),
                         color: w === akt ? v('sw-on-fg') : v('sw-off-fg'),
-                        fontSize: schmal ? 14 : 15,
+                        fontSize: 14.5,
                         fontWeight: 600,
                         whiteSpace: 'nowrap',
                     }}
@@ -102,7 +113,7 @@ function Wahl<T extends string | number>({
 function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
     const schmal = React.useContext(SchmalKontext);
     const [groesse, setGroesse] = React.useState<Groesse>('feuchte');
-    const [stunden, setStunden] = React.useState<Zeitraum>(24);
+    const [zeitraum, setZeitraum] = React.useState<Zeitraum>('24h');
     const [aus, setAus] = React.useState<number[]>([]);
     const [geladen, setDaten] = React.useState<Daten | null>(null);
     const [breite, setBreite] = React.useState(0);
@@ -127,13 +138,19 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
         let weg = false;
         const hole = async (): Promise<void> => {
             const ende = Date.now();
-            const start = ende - stunden * STUNDE;
-            const [lauf, ...reihen] = await Promise.all([
-                oidLauf ? lade(oidLauf, start, ende, null) : Promise.resolve([]),
-                ...oids.split('|').map(o => (o ? lade(o, start, ende, schritt(stunden)) : Promise.resolve([]))),
+            const start = beginn(zeitraum, ende);
+            const { schritt, gruppe } = ZEITRAEUME[zeitraum];
+            const jeRaum = (was: Abfrage | null): Promise<VPunkt[][]> =>
+                Promise.all(
+                    oids.split('|').map(o => (o && was ? lade(o, start, ende, was) : Promise.resolve([] as VPunkt[]))),
+                );
+            const [lauf, reihen, extreme] = await Promise.all([
+                oidLauf ? lade(oidLauf, start, ende, 'alle') : Promise.resolve([]),
+                jeRaum({ aggregate: 'average', step: schritt }),
+                jeRaum(gruppe ? { aggregate: 'minmax', step: 24 * STUNDE } : null),
             ]);
             if (!weg) {
-                setDaten({ frage: `${oids}/${stunden}`, start, ende, reihen, lauf });
+                setDaten({ frage: `${oids}/${zeitraum}`, start, ende, reihen, extreme, lauf });
             }
         };
         void hole();
@@ -142,24 +159,39 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
             weg = true;
             clearInterval(t);
         };
-    }, [oids, oidLauf, stunden, lade]);
+    }, [oids, oidLauf, zeitraum, lade]);
 
-    const daten = geladen?.frage === `${oids}/${stunden}` ? geladen : null;
+    const daten = geladen?.frage === `${oids}/${zeitraum}` ? geladen : null;
     const jetzt = p.raeume.map(r => (groesse === 'feuchte' ? r.feuchte : r.temperatur));
     const an = (i: number): boolean => !aus.includes(i);
-    // the line ends at the value shown on the card
-    const reihen = p.raeume.map((_, i) => {
+    const { gruppe, schritt } = ZEITRAEUME[zeitraum];
+    const lang = gruppe > 0;
+    const bereiche = React.useMemo(() => (daten ? grenzen(zeitraum, daten.ende) : []), [daten, zeitraum]);
+    const gruppen = React.useMemo(
+        () => (daten && lang ? daten.reihen.map((r, i) => gruppiere(r, daten.extreme[i] ?? [], bereiche)) : []),
+        [daten, lang, bereiche],
+    );
+    // the short line ends at the value shown on the card, the long one has a point in the middle of every day or week
+    const reihen: VPunkt[][] = p.raeume.map((_, i) => {
+        if (lang) {
+            return (gruppen[i] ?? []).map(g => ({ ts: (g.von + g.bis) / 2, val: g.mittel }));
+        }
         const r = daten?.reihen[i] ?? [];
         const w = jetzt[i];
         return daten && r.length && w !== null ? [...r.filter(q => q.ts < daten.ende), { ts: daten.ende, val: w }] : r;
     });
 
-    const H = schmal ? 250 : 320;
+    const H = schmal ? (lang ? 236 : 250) : 320;
     const links = schmal ? 32 : 42;
     const rechts = Math.max(links + 50, breite - (schmal ? 8 : 104));
     const oben = 10;
+    // several areas on top of each other and of the good range cannot be read: only for a single room
+    const solo = lang && p.raeume.filter((_, i) => an(i)).length === 1;
     const a = achse(
-        reihen.flatMap((r, i) => (an(i) ? r.map(q => q.val) : [])),
+        [
+            ...reihen.flatMap((r, i) => (an(i) ? r.map(q => q.val) : [])),
+            ...(solo ? gruppen.flatMap((g, i) => (an(i) ? g.flatMap(x => [x.min, x.max]) : [])) : []),
+        ],
         groesse,
     );
     const start = daten?.start ?? 0;
@@ -170,9 +202,14 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
     for (let w = a.von; w <= a.bis + 1e-6; w += a.schritt) {
         linien.push(w);
     }
-    const streifen = H + 34;
+    /** bottom of the chart: strip of on-times, or bars with hours per day */
+    const BALKEN = 36;
+    const streifen = H + (lang ? 34 + BALKEN - 13 : 34);
     const lauf = daten ? laufzeiten([...daten.lauf], ende) : [];
-    const hinweis = daten ? seitText(reihen, start) : 'Werte werden geladen …';
+    const proTag = lang && daten?.lauf.length ? stundenProTag(lauf, bereiche, daten.lauf[0].ts) : [];
+    const meist = Math.max(1, ...proTag.map(x => x.stunden));
+    const hinweis = daten ? seitText(daten.reihen, start, lang) : 'Werte werden geladen …';
+    const einheit = gruppe === 7 ? 'Woche' : 'Tag';
 
     // names at the line ends, moved apart
     const enden = reihen
@@ -191,15 +228,43 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
         // the popup may be scaled (phone)
         const x = ((e.clientX - b.left) / b.width) * breite;
         const t = start + ((x - links) / (rechts - links)) * (ende - start);
-        const raster = schritt(stunden);
-        setZeiger(Math.max(start, Math.min(ende, Math.round(t / raster) * raster)));
+        if (lang) {
+            const b = bereiche.find(([, bis]) => t < bis) ?? bereiche[bereiche.length - 1];
+            setZeiger((b[0] + b[1]) / 2);
+        } else {
+            setZeiger(Math.max(start, Math.min(ende, Math.round(t / schritt) * schritt)));
+        }
         p.restart();
     };
-    const nah = zeiger === null ? [] : reihen.map(r => naechster(r, zeiger, 1.5 * STUNDE));
-    const zeit = (ts: number): string =>
-        new Date(ts).toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' });
+    const nah = zeiger === null ? [] : reihen.map(r => naechster(r, zeiger, lang ? STUNDE : 1.5 * STUNDE));
+    const zeigerBereich = zeiger === null ? undefined : bereiche.find(([von, bis]) => zeiger >= von && zeiger < bis);
+    const zeit = (ts: number): string => {
+        const d = new Date(ts);
+        if (gruppe === 7 && zeigerBereich) {
+            return `Woche ab ${new Date(zeigerBereich[0]).toLocaleDateString('de-DE')}`;
+        }
+        return lang
+            ? d.toLocaleDateString('de-DE', { weekday: 'short', day: 'numeric', month: 'long' })
+            : `${d.toLocaleString('de-DE', { weekday: 'short', hour: '2-digit', minute: '2-digit' })} Uhr`;
+    };
+    const marke = (ts: number): string => {
+        const d = new Date(ts);
+        if (zeitraum === '24h') {
+            return `${d.getHours()} Uhr`;
+        }
+        if (zeitraum === '1m') {
+            return `${d.getDate()}.${d.getMonth() + 1}.`;
+        }
+        if (lang) {
+            return d.toLocaleDateString('de-DE', { month: 'short' }).replace('.', '');
+        }
+        return d.toLocaleDateString(
+            'de-DE',
+            schmal ? { weekday: 'short' } : { weekday: 'short', day: 'numeric', month: 'numeric' },
+        );
+    };
     const text = { fontSize: schmal ? 12 : 13, fontFamily: fonts.text, fill: v('text-2') };
-    const beiLauf = zeiger !== null && lauf.some(([x, y]) => zeiger >= x && zeiger <= y);
+    const beiLauf = !lang && zeiger !== null && lauf.some(([x, y]) => zeiger >= x && zeiger <= y);
 
     return (
         <>
@@ -224,13 +289,13 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                     }}
                 />
                 <Wahl
-                    werte={[
-                        [24, '24 Stunden'],
-                        [168, '7 Tage'],
-                    ]}
-                    akt={stunden}
+                    werte={(Object.keys(ZEITRAEUME) as Zeitraum[]).map(z => [
+                        z,
+                        schmal ? ZEITRAEUME[z].kurz : ZEITRAEUME[z].text,
+                    ])}
+                    akt={zeitraum}
                     onPick={w => {
-                        setStunden(w);
+                        setZeitraum(w);
                         setZeiger(null);
                         p.restart();
                     }}
@@ -244,7 +309,9 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                 }}
             >
                 {p.raeume.map((r, i) => {
-                    const w = reihen[i].map(q => q.val);
+                    const g = gruppen[i] ?? [];
+                    const w = lang ? g.flatMap(x => [x.min, x.max]) : reihen[i].map(q => q.val);
+                    const schnitt = g.length ? g.reduce((s, x) => s + x.mittel, 0) / g.length : null;
                     return (
                         <button
                             key={r.name + r.oidTemperatur}
@@ -296,7 +363,7 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                                 </span>
                             </span>
                             <b style={{ fontFamily: fonts.numbers, fontSize: 26, lineHeight: 1, fontWeight: 600 }}>
-                                {fmtWert(jetzt[i], groesse)}
+                                {lang ? `Ø ${fmtWert(schnitt, groesse)}` : fmtWert(jetzt[i], groesse)}
                             </b>
                             <span style={{ fontSize: 12, color: v('text-2'), whiteSpace: 'nowrap' }}>
                                 {w.length
@@ -316,7 +383,7 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                     height={streifen + (oidLauf ? 36 : 0)}
                     viewBox={`0 0 ${Math.max(1, breite)} ${streifen + (oidLauf ? 36 : 0)}`}
                     role="img"
-                    aria-label={`Verlauf ${groesse === 'feuchte' ? 'Luftfeuchte' : 'Temperatur'}, ${stunden === 24 ? '24 Stunden' : '7 Tage'}`}
+                    aria-label={`Verlauf ${groesse === 'feuchte' ? 'Luftfeuchte' : 'Temperatur'}, ${ZEITRAEUME[zeitraum].text}`}
                     style={{ display: 'block', touchAction: 'pan-y' }}
                     onPointerDown={zeigen}
                     onPointerMove={zeigen}
@@ -359,7 +426,7 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                         </g>
                     ))}
                     {daten
-                        ? zeitmarken(start, ende, stunden, schmal)
+                        ? zeitmarken(start, ende, zeitraum, schmal)
                               // a label at the very edge would be cut off
                               .filter(t => X(t) > links + 14 && X(t) < rechts - (schmal ? 14 : 0))
                               .map(t => (
@@ -370,22 +437,39 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                                       textAnchor="middle"
                                       style={text}
                                   >
-                                      {stunden === 24
-                                          ? `${new Date(t).getHours()} Uhr`
-                                          : new Date(t).toLocaleDateString(
-                                                'de-DE',
-                                                schmal
-                                                    ? { weekday: 'short' }
-                                                    : { weekday: 'short', day: 'numeric', month: 'numeric' },
-                                            )}
+                                      {marke(t)}
                                   </text>
                               ))
                         : null}
+                    {solo
+                        ? gruppen.map((g, i) =>
+                              an(i)
+                                  ? stuecke(reihen[i], LUECKE_LANG * gruppe).map((s, j) => {
+                                        const teil = g.filter(x => x.von <= s[s.length - 1].ts && x.bis >= s[0].ts);
+                                        const m = (x: { von: number; bis: number }): string =>
+                                            X((x.von + x.bis) / 2).toFixed(1);
+                                        return (
+                                            <path
+                                                key={`${i}-${j}`}
+                                                d={`M${teil.map(x => `${m(x)} ${Y(x.max).toFixed(1)}`).join('L')}L${[
+                                                    ...teil,
+                                                ]
+                                                    .reverse()
+                                                    .map(x => `${m(x)} ${Y(x.min).toFixed(1)}`)
+                                                    .join('L')}Z`}
+                                                fill={FARBEN[i % FARBEN.length]}
+                                                opacity={0.17}
+                                            />
+                                        );
+                                    })
+                                  : null,
+                          )
+                        : null}
                     {reihen.map((r, i) =>
                         an(i)
-                            ? stuecke(r).map((s, j) => (
+                            ? stuecke(r, lang ? LUECKE_LANG * gruppe : undefined).map((s, j) => (
                                   <path
-                                      key={`${groesse}${stunden}${i}-${j}`}
+                                      key={`${groesse}${zeitraum}${i}-${j}`}
                                       className="zh-vl"
                                       pathLength={1}
                                       d={`M${s.map(q => `${X(q.ts).toFixed(1)} ${Y(q.val).toFixed(1)}`).join('L')}`}
@@ -401,7 +485,7 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                     {enden.map(e => (
                         <g key={e.i}>
                             <circle
-                                cx={rechts}
+                                cx={X(reihen[e.i][reihen[e.i].length - 1].ts)}
                                 cy={e.y}
                                 r={5}
                                 fill={FARBEN[e.i % FARBEN.length]}
@@ -421,38 +505,64 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                     ))}
                     {oidLauf ? (
                         <>
-                            <rect
-                                x={links}
-                                y={streifen}
-                                width={rechts - links}
-                                height={13}
-                                rx={4}
-                                fill={v('sw-off-bg')}
-                            />
-                            {lauf.map(([x, y]) => (
-                                <rect
-                                    key={x}
-                                    x={X(x)}
-                                    y={streifen}
-                                    width={Math.max(3, X(y) - X(x))}
-                                    height={13}
-                                    rx={3}
-                                    fill={WASSER}
+                            {lang ? (
+                                <path
+                                    d={`M${links} ${streifen + 13}H${rechts}`}
+                                    stroke={v('sw-off-bd')}
                                 />
-                            ))}
+                            ) : (
+                                <rect
+                                    x={links}
+                                    y={streifen}
+                                    width={rechts - links}
+                                    height={13}
+                                    rx={4}
+                                    fill={v('sw-off-bg')}
+                                />
+                            )}
+                            {lang
+                                ? proTag
+                                      .filter(x => x.stunden > 0)
+                                      .map(x => {
+                                          const h = Math.max(2, (x.stunden / meist) * BALKEN);
+                                          return (
+                                              <rect
+                                                  key={x.von}
+                                                  x={X(x.von) + 1}
+                                                  y={streifen + 13 - h}
+                                                  width={Math.max(2, X(x.bis) - X(x.von) - 2)}
+                                                  height={h}
+                                                  rx={2}
+                                                  fill={WASSER}
+                                              />
+                                          );
+                                      })
+                                : lauf.map(([x, y]) => (
+                                      <rect
+                                          key={x}
+                                          x={X(x)}
+                                          y={streifen}
+                                          width={Math.max(3, X(y) - X(x))}
+                                          height={13}
+                                          rx={3}
+                                          fill={WASSER}
+                                      />
+                                  ))}
                             <text
                                 x={links}
                                 y={streifen + 30}
                                 style={text}
                             >
-                                Befeuchter lief{p.laeuft ? ' · läuft gerade' : ''}
+                                {lang
+                                    ? `Befeuchter: Stunden pro Tag${gruppe === 7 ? ' (Wochenschnitt)' : ''}`
+                                    : `Befeuchter lief${p.laeuft ? ' · läuft gerade' : ''}`}
                             </text>
                         </>
                     ) : null}
                     {zeiger !== null ? (
                         <g>
                             <path
-                                d={`M${X(zeiger)} ${oben}V${streifen + (oidLauf ? 13 : -20)}`}
+                                d={`M${X(zeiger)} ${oben}V${lang ? H : streifen + (oidLauf ? 13 : -20)}`}
                                 stroke={v('text-2')}
                             />
                             {nah.map((q, i) =>
@@ -489,7 +599,7 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                             lineHeight: 1.55,
                         }}
                     >
-                        <span style={{ color: v('text-2') }}>{zeit(zeiger)} Uhr</span>
+                        <span style={{ color: v('text-2') }}>{zeit(zeiger)}</span>
                         {p.raeume.map((r, i) =>
                             an(i) ? (
                                 <div
@@ -508,14 +618,49 @@ function Inhalt(p: VerlaufProps & { restart: () => void }): React.JSX.Element {
                                     <b style={{ marginLeft: 'auto', paddingLeft: 10, fontWeight: 600 }}>
                                         {fmtWert(nah[i]?.val ?? null, groesse)}
                                     </b>
+                                    {lang && nah[i]
+                                        ? gruppen[i]
+                                              .filter(x => x.von === zeigerBereich?.[0])
+                                              .map(x => (
+                                                  <span
+                                                      key="b"
+                                                      style={{ color: v('text-2'), whiteSpace: 'nowrap' }}
+                                                  >
+                                                      {fmtWert(x.min, groesse).replace(' %', '')} bis{' '}
+                                                      {fmtWert(x.max, groesse)}
+                                                  </span>
+                                              ))
+                                        : null}
                                 </div>
                             ) : null,
                         )}
+                        {proTag
+                            .filter(x => x.von === zeigerBereich?.[0])
+                            .map(x => (
+                                <div
+                                    key="l"
+                                    style={{ color: WASSER }}
+                                >
+                                    Befeuchter {x.stunden.toFixed(1).replace('.', ',')} h
+                                    {gruppe === 7 ? ' pro Tag' : ''}
+                                </div>
+                            ))}
                         {beiLauf ? <div style={{ color: WASSER }}>Befeuchter lief</div> : null}
                     </div>
                 ) : null}
             </div>
-            {hinweis ? <span style={{ fontSize: 13, color: v('text-2') }}>{hinweis}</span> : null}
+            {hinweis || lang ? (
+                <span style={{ fontSize: 12.5, color: v('text-2') }}>
+                    {[
+                        lang && daten
+                            ? `Linie = Mittelwert pro ${einheit}${solo ? ', Fläche = niedrigster bis höchster Wert' : ''}`
+                            : '',
+                        hinweis,
+                    ]
+                        .filter(Boolean)
+                        .join(' · ')}
+                </span>
+            ) : null}
         </>
     );
 }

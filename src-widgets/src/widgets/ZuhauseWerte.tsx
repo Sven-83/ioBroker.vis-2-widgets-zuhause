@@ -16,7 +16,7 @@ import { IconPicker } from '../components/IconPicker';
 import { VerlaufPopup, type VerlaufRaum } from '../components/VerlaufPopup';
 import { formatValue, str } from '../lib/model';
 import { ensureStyles, fonts, v } from '../lib/theme';
-import { FEUCHT_AB, feuchteStufe, ohneRand, reihe, type VPunkt } from '../lib/verlauf';
+import { FEUCHT_AB, feuchteStufe, ohneRand, reihe, type Abfrage, type VPunkt } from '../lib/verlauf';
 import { PREFIX, SET_INFO } from '../lib/vis';
 
 interface WerteRxData {
@@ -179,7 +179,7 @@ export default class ZuhauseWerte extends (window.visRxWidget as typeof VisRxWid
         return typeof n === 'number' && Number.isFinite(n) ? n : null;
     }
 
-    private lade = async (oid: string, start: number, ende: number, step: number | null): Promise<VPunkt[]> => {
+    private lade = async (oid: string, start: number, ende: number, was: Abfrage): Promise<VPunkt[]> => {
         const socket = this.props.context.socket as unknown as {
             getHistory?: (id: string, o: ioBroker.GetHistoryOptions) => Promise<unknown>;
         };
@@ -192,10 +192,11 @@ export default class ZuhauseWerte extends (window.visRxWidget as typeof VisRxWid
                 start,
                 end: ende,
                 ignoreNull: true,
-                ...(step ? { aggregate: 'average', step } : { aggregate: 'none', count: 2000 }),
+                // 20000: every change of a switch and its hourly repetition for a year
+                ...(was === 'alle' ? { aggregate: 'none', count: 20_000 } : was),
             };
             const punkte = reihe(await socket.getHistory(oid, o), start, ende);
-            return step ? ohneRand(punkte) : punkte;
+            return was === 'alle' ? punkte : ohneRand(punkte);
         } catch {
             return [];
         }
