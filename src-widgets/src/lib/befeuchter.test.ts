@@ -8,6 +8,7 @@ import {
     heuteText,
     kachelZeile,
     restMin,
+    startUnter,
     statusText,
     stepLaufzeit,
     stepZiel,
@@ -69,9 +70,15 @@ void test('durations and remaining time', () => {
 void test('status box texts', () => {
     assert.equal(
         statusText({ ...base, modus: 'an', laeuft: true, timerBis: T + 59 * 60000 }, T),
-        'Läuft noch 59 min, aus um 23:00 Uhr.',
+        'Läuft bis 50 %, höchstens noch 59 min (23:00 Uhr).',
     );
-    assert.match(statusText({ ...base, modus: 'an', laeuft: true }, T), /ohne Ende/);
+    assert.equal(statusText({ ...base, modus: 'an', laeuft: true }, T), 'Läuft ohne Zeitlimit bis 50 %.');
+    assert.equal(
+        statusText({ ...base, grund: 'Ausgeschaltet: Ziel 50 % erreicht' }, T),
+        'Ausgeschaltet: Ziel 50 % erreicht.',
+    );
+    assert.equal(statusText({ ...base, grund: 'aus' }, T), 'Aus.');
+    assert.deepEqual([60, 50, 45, 40].map(startUnter), [40, 40, 40, 35]);
     assert.equal(
         statusText({ ...base, modus: 'auto', grund: 'Nachtruhe bis 7 Uhr' }, T),
         'Auto: aus – Nachtruhe bis 7 Uhr.',

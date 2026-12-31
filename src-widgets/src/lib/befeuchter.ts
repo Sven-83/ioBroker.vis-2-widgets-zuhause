@@ -25,6 +25,12 @@ export const SCHNELLWAHL = [30, 60, 120, 240, 0] as const;
 export const ZIEL_MIN = 40;
 export const ZIEL_MAX = 60;
 export const HYSTERESE = 5;
+export const START_UNTER = 40;
+
+/** auto starts below this humidity (same rule as the script) */
+export function startUnter(ziel: number): number {
+    return Math.min(START_UNTER, ziel - HYSTERESE);
+}
 
 export function asModus(v: unknown): BefModus {
     return v === 'an' || v === 'auto' ? v : 'aus';
@@ -86,13 +92,14 @@ export function statusText(s: BefStatus, now: number): string {
         return 'Steckdose antwortet nicht. Schalten geht erst wieder, wenn sie Empfang hat.';
     }
     if (s.modus === 'aus') {
-        return 'Aus.';
+        // the script keeps the reason when it ended the run at the target
+        return s.grund.startsWith('Ausgeschaltet') ? `${s.grund}.` : 'Aus.';
     }
     if (s.modus === 'an') {
         if (s.timerBis > 0) {
-            return `Läuft noch ${fmtDauer(Math.max(1, restMin(s.timerBis, now)))}, aus um ${hm(s.timerBis)} Uhr.`;
+            return `Läuft bis ${s.ziel} %, höchstens noch ${fmtDauer(Math.max(1, restMin(s.timerBis, now)))} (${hm(s.timerBis)} Uhr).`;
         }
-        return 'Läuft ohne Ende – bis du ausschaltest, spätestens ab 60 % (Schimmelschutz).';
+        return `Läuft ohne Zeitlimit bis ${s.ziel} %.`;
     }
     return `Auto: ${s.laeuft ? 'läuft' : 'aus'} – ${s.grund || '…'}.`;
 }

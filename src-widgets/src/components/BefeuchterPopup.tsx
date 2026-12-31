@@ -6,11 +6,11 @@
 import React from 'react';
 
 import {
-    HYSTERESE,
     SCHNELLWAHL,
     fmtDauer,
     fmtRh,
     heuteText,
+    startUnter,
     statusText,
     stepLaufzeit,
     stepZiel,
@@ -134,7 +134,7 @@ function Ring({ rh, ziel }: { rh: number | null; ziel: number }): React.JSX.Elem
     const r = 78;
     const c = 2 * Math.PI * r;
     const a = (x: number): number => Math.max(0, Math.min(1, x / 100));
-    const unten = ziel - HYSTERESE;
+    const unten = startUnter(ziel);
     return (
         <svg
             width={200}
@@ -359,9 +359,31 @@ export function BefeuchterPopup(p: BefeuchterPopupProps): React.JSX.Element {
     const temp = p.temperatur !== null ? `${fmtRh(p.temperatur)} °C · ` : '';
     let box = statusText(s, p.now);
     if (s.modus === 'aus' && !aus) {
-        box = `Aus. ${tippenText(p.letzte, s.laufzeitMin)}`;
+        box = `${box} ${tippenText(p.letzte, s.laufzeitMin)}`;
     }
 
+    const zielZeile = (
+        <Zeile
+            titel="Ziel-Feuchte"
+            klein={
+                s.modus === 'auto'
+                    ? `läuft bis ${s.ziel} %, an erst unter ${startUnter(s.ziel)} %`
+                    : `läuft bis ${s.ziel} %`
+            }
+        >
+            <Knopf
+                text="−"
+                height={38}
+                onClick={() => p.onZiel(stepZiel(s.ziel, -1))}
+            />
+            <b style={{ minWidth: 48, textAlign: 'center', fontSize: 16 }}>{s.ziel} %</b>
+            <Knopf
+                text="+"
+                height={38}
+                onClick={() => p.onZiel(stepZiel(s.ziel, 1))}
+            />
+        </Zeile>
+    );
     return (
         <Frame
             kind="LUFTBEFEUCHTER"
@@ -413,22 +435,7 @@ export function BefeuchterPopup(p: BefeuchterPopupProps): React.JSX.Element {
                         {s.modus === 'auto' ? (
                             <>
                                 <Titel>Automatik</Titel>
-                                <Zeile
-                                    titel="Ziel-Feuchte"
-                                    klein={`läuft bis ${s.ziel} %, wieder an unter ${s.ziel - HYSTERESE} %`}
-                                >
-                                    <Knopf
-                                        text="−"
-                                        height={38}
-                                        onClick={() => p.onZiel(stepZiel(s.ziel, -1))}
-                                    />
-                                    <b style={{ minWidth: 48, textAlign: 'center', fontSize: 16 }}>{s.ziel} %</b>
-                                    <Knopf
-                                        text="+"
-                                        height={38}
-                                        onClick={() => p.onZiel(stepZiel(s.ziel, 1))}
-                                    />
-                                </Zeile>
+                                {zielZeile}
                                 <Zeile
                                     titel="Nachtruhe 22–7 Uhr"
                                     klein="dann bleibt er aus (Geräusch)"
@@ -495,6 +502,7 @@ export function BefeuchterPopup(p: BefeuchterPopupProps): React.JSX.Element {
                                         />
                                     ))}
                                 </div>
+                                {zielZeile}
                             </>
                         )}
                         <div
