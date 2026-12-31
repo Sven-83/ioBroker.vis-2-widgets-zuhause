@@ -55,6 +55,14 @@ export function reihe(antwort: unknown, start: number, ende: number): VPunkt[] {
     return out.sort((a, b) => a.ts - b.ts);
 }
 
+/**
+ * The history adapter answers with a point at the start of the range even when the recording began later:
+ * a single first point before a long pause is made up.
+ */
+export function ohneRand(punkte: VPunkt[]): VPunkt[] {
+    return punkte.length > 1 && punkte[1].ts - punkte[0].ts > LUECKE_MS ? punkte.slice(1) : punkte;
+}
+
 /** Parts of a series without a pause longer than LUECKE_MS */
 export function stuecke(punkte: VPunkt[]): VPunkt[][] {
     const out: VPunkt[][] = [];

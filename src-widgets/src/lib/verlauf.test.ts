@@ -7,6 +7,7 @@ import {
     fmtWert,
     laufzeiten,
     naechster,
+    ohneRand,
     reihe,
     schritt,
     seitText,
@@ -53,6 +54,14 @@ void test('a pause of more than 3 h interrupts the line', () => {
         [3, 2],
     );
     assert.deepEqual(stuecke([]), []);
+});
+
+void test('made-up point at the start of the range is dropped', () => {
+    const p = [0, 23, 23.5].map(h => ({ ts: h * H, val: 40 }));
+    assert.equal(ohneRand(p)[0].ts, 23 * H);
+    assert.equal(ohneRand([0, 1, 2].map(h => ({ ts: h * H, val: 40 }))).length, 3);
+    assert.equal(ohneRand([{ ts: 0, val: 1 }]).length, 1);
+    assert.match(seitText([ohneRand(p)], 0), /^Aufzeichnung seit/);
 });
 
 void test('on-times of the humidifier, still running at the end', () => {

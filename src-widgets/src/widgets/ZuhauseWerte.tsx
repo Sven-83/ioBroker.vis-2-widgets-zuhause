@@ -16,7 +16,7 @@ import { IconPicker } from '../components/IconPicker';
 import { VerlaufPopup, type VerlaufRaum } from '../components/VerlaufPopup';
 import { formatValue, str } from '../lib/model';
 import { ensureStyles, fonts, v } from '../lib/theme';
-import { FEUCHT_AB, feuchteStufe, reihe, type VPunkt } from '../lib/verlauf';
+import { FEUCHT_AB, feuchteStufe, ohneRand, reihe, type VPunkt } from '../lib/verlauf';
 import { PREFIX, SET_INFO } from '../lib/vis';
 
 interface WerteRxData {
@@ -194,7 +194,8 @@ export default class ZuhauseWerte extends (window.visRxWidget as typeof VisRxWid
                 ignoreNull: true,
                 ...(step ? { aggregate: 'average', step } : { aggregate: 'none', count: 2000 }),
             };
-            return reihe(await socket.getHistory(oid, o), start, ende);
+            const punkte = reihe(await socket.getHistory(oid, o), start, ende);
+            return step ? ohneRand(punkte) : punkte;
         } catch {
             return [];
         }
