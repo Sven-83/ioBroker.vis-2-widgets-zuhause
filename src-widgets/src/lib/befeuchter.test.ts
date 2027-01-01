@@ -10,6 +10,7 @@ import {
     restMin,
     startUnter,
     statusText,
+    tankText,
     stepLaufzeit,
     stepZiel,
     tippenText,
@@ -28,6 +29,9 @@ const base: BefStatus = {
     grund: '',
     empfangSteckdose: true,
     empfangSensor: true,
+    tankLeer: false,
+    tankSeit: 0,
+    tankPruefung: false,
 };
 
 void test('humidity always with comma and one decimal', () => {
@@ -88,4 +92,15 @@ void test('status box texts', () => {
     assert.equal(tippenText('an', 0), 'Antippen der Kachel: läuft ohne Ende.');
     assert.equal(heuteText(80 * 60), 'Heute gelaufen: 1:20 h');
     assert.equal(asModus('x'), 'aus');
+});
+
+test('empty tank: tile line in every mode, text with time, day and check', () => {
+    for (const modus of ['aus', 'an', 'auto'] as const) {
+        assert.equal(kachelZeile({ ...base, modus, tankLeer: true }, T), 'Tank leer');
+    }
+    const s = { ...base, tankLeer: true, tankSeit: new Date(2026, 11, 21, 14, 3).getTime() };
+    assert.equal(tankText(s, T), 'seit 14:03 Uhr · bitte Wasser nachfüllen');
+    assert.equal(tankText(s, T + 864e5), 'seit 21.12., 14:03 Uhr · bitte Wasser nachfüllen');
+    assert.equal(tankText({ ...s, tankSeit: 0 }, T), 'Bitte Wasser nachfüllen');
+    assert.equal(tankText({ ...s, tankPruefung: true }, T), 'Wird geprüft …');
 });

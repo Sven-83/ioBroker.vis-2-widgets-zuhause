@@ -12,6 +12,7 @@ import {
     heuteText,
     startUnter,
     statusText,
+    tankText,
     stepLaufzeit,
     stepZiel,
     tippenText,
@@ -32,6 +33,8 @@ export const BEFEUCHTER_CSS = `
 .zh-bef-on .zh-a-bef{transform-box:fill-box;animation:zh-bef-luft 3s ease-out infinite}
 .zh-bef-on .zh-a-bef.zh-bef-d1{animation-delay:1s}.zh-bef-on .zh-a-bef.zh-bef-d2{animation-delay:2s}
 .zh-still .zh-bef-on .zh-a-bef{opacity:.8}
+@keyframes zh-bef-strich{0%,10%{stroke-dashoffset:15.2;opacity:0}12%{opacity:1}35%,90%{stroke-dashoffset:0;opacity:1}100%{stroke-dashoffset:0;opacity:0}}
+.zh-a-befstrich{animation:zh-bef-strich 7s ease-in-out infinite}
 `;
 
 export function ensureBefeuchterStyles(): void {
@@ -45,12 +48,24 @@ export function ensureBefeuchterStyles(): void {
 
 const STRICH = 'c1.6-.6.2-2 1.2-2.8s1.6-.6 1-1.6';
 
-/** tile picture: white tank with water window, air strokes rise above it while it runs */
-export function BefeuchterBild({ on, size = 30 }: { on: boolean; size?: number }): React.JSX.Element {
+/** drop at the corner, struck through slowly (Sven 01.01.2027: empty tank) */
+const TROPFEN = 'M0-6.2C0-6.2-4.6-.9-4.6 2.1a4.6 4.6 0 0 0 9.2 0C4.6-.9 0-6.2 0-6.2z';
+const DURCH = 'M25 22.4L35.4 33.4';
+
+/** tile picture: white tank with water window, air strokes rise above it while it runs; leer = no water */
+export function BefeuchterBild({
+    on,
+    size = 30,
+    leer = false,
+}: {
+    on: boolean;
+    size?: number;
+    leer?: boolean;
+}): React.JSX.Element {
     const id = React.useId().replace(/[^\w-]/g, '');
     return (
         <svg
-            className={on ? 'zh-bef zh-bef-on' : 'zh-bef'}
+            className={on && !leer ? 'zh-bef zh-bef-on' : 'zh-bef'}
             width={size === 30 ? 42 : size}
             height={size === 30 ? 42 : size}
             viewBox="6 7 28 28"
@@ -104,10 +119,12 @@ export function BefeuchterBild({ on, size = 30 }: { on: boolean; size?: number }
                     rx={2.2}
                     fill="#1b2a3a"
                 />
-                <path
-                    d="M12.600 24.600q1.850-1.400 3.700 0t3.700 0 3.700 0 3.700 0V28.800a2.200 2.200 0 0 1-2.200 2.200H14.800a2.200 2.200 0 0 1-2.200-2.200z"
-                    fill={on ? '#4aa3ff' : '#5f7890'}
-                />
+                {leer ? null : (
+                    <path
+                        d="M12.600 24.600q1.850-1.400 3.700 0t3.700 0 3.700 0 3.700 0V28.800a2.200 2.200 0 0 1-2.200 2.200H14.800a2.200 2.200 0 0 1-2.200-2.200z"
+                        fill={on ? '#4aa3ff' : '#5f7890'}
+                    />
+                )}
             </g>
             <path
                 d="M13.3 13.6v2.4M16.7 13.6v2.4M20 13.6v2.4M23.3 13.6v2.4M26.7 13.6v2.4"
@@ -126,6 +143,45 @@ export function BefeuchterBild({ on, size = 30 }: { on: boolean; size?: number }
                 className="zh-a-bef zh-bef-d2"
                 d={`M23.5 10.5${STRICH}`}
             />
+            {leer ? (
+                <>
+                    <rect
+                        x={12.6}
+                        y={20}
+                        width={14.8}
+                        height={11}
+                        rx={2.2}
+                        stroke="#e5484d"
+                        strokeWidth={1.3}
+                    />
+                    <path
+                        d="M14.6 29.4h10.8"
+                        stroke="#ff5a5f"
+                        strokeWidth={1.6}
+                    />
+                    <path
+                        d={TROPFEN}
+                        transform="translate(30.2 27.6) scale(1.08)"
+                        fill="#4aa3ff"
+                        stroke="#1d1d20"
+                        strokeWidth={1.3}
+                    />
+                    <path
+                        className="zh-a-befstrich"
+                        d={DURCH}
+                        stroke="#1d1d20"
+                        strokeWidth={3.8}
+                        strokeDasharray={15.2}
+                    />
+                    <path
+                        className="zh-a-befstrich"
+                        d={DURCH}
+                        stroke="#ff4a50"
+                        strokeWidth={2}
+                        strokeDasharray={15.2}
+                    />
+                </>
+            ) : null}
         </svg>
     );
 }
@@ -214,7 +270,7 @@ function Knopf({
     onClick: () => void;
     disabled?: boolean;
     height?: number;
-    flex?: number;
+    flex?: number | string;
 }): React.JSX.Element {
     return (
         <button
@@ -344,6 +400,7 @@ export interface BefeuchterPopupProps {
     onZiel: (ziel: number) => void;
     onNachtruhe: (an: boolean) => void;
     onFensterPause: (an: boolean) => void;
+    onAufgefuellt: () => void;
     onClose: () => void;
 }
 
@@ -397,6 +454,40 @@ export function BefeuchterPopup(p: BefeuchterPopupProps): React.JSX.Element {
                 onClickCapture={() => restart(POPUP_CLOSE_MS.idle * 6)}
                 style={{ display: 'flex', flexDirection: 'column' }}
             >
+                {s.tankLeer ? (
+                    <div
+                        role="status"
+                        style={{
+                            display: 'flex',
+                            alignItems: 'center',
+                            flexWrap: schmal ? 'wrap' : undefined,
+                            gap: 14,
+                            marginBottom: 12,
+                            padding: '10px 12px 10px 14px',
+                            borderRadius: 14,
+                            background: v('warn-bg'),
+                            border: `1.5px solid ${v('warn-bd')}`,
+                        }}
+                    >
+                        <BefeuchterBild
+                            on={false}
+                            leer
+                        />
+                        <div style={{ flex: 1, minWidth: 0 }}>
+                            <b style={{ display: 'block', fontSize: 17, fontWeight: 600, color: v('warn-fg') }}>
+                                Wassertank leer
+                            </b>
+                            <span style={{ fontSize: 13 }}>{tankText(s, p.now)}</span>
+                        </div>
+                        <Knopf
+                            text={s.tankPruefung ? 'Prüfe …' : 'Ist aufgefüllt'}
+                            sel
+                            disabled={aus || s.tankPruefung}
+                            flex={schmal ? '1 0 100%' : undefined}
+                            onClick={p.onAufgefuellt}
+                        />
+                    </div>
+                ) : null}
                 <div style={{ display: 'flex', gap: 16, flexWrap: 'wrap', fontSize: 12, color: v('text-2') }}>
                     <span>Steckdose {empf(s.empfangSteckdose, s.empfangSteckdose ? 'Empfang' : 'kein Empfang')}</span>
                     <span>Thermometer {empf(s.empfangSensor, s.empfangSensor ? 'liefert Daten' : 'ohne Daten')}</span>

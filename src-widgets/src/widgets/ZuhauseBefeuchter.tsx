@@ -1,6 +1,7 @@
 /*
  * VIS-2 widget "Befeuchter": humidifier behind a smart plug, controlled by the ioBroker script "luftbefeuchter".
  * Short tap: writes <basis>.tippen (the script starts the last menu setting, or switches off).
+ * Empty water tank: red tile "Tank leer", a tap does nothing, the notice stands only in the popup.
  * Long press: popup with Aus / An / Auto, run time or auto settings, humidity ring.
  * The widget writes wishes with ack:false and shows only values the script confirmed (ack:true).
  */
@@ -35,11 +36,15 @@ const DPS = [
     'fensterPause',
     'letzte',
     'heuteSek',
+    'tankLeer',
+    'tankSeit',
+    'tankPruefung',
+    'aufgefuellt',
     // only for the confirmation of a tap
     'tippen',
 ] as const;
 /** states the widget writes */
-type Wunsch = 'modus' | 'laufzeitMin' | 'ziel' | 'nachtruhe' | 'fensterPause' | 'tippen';
+type Wunsch = 'modus' | 'laufzeitMin' | 'ziel' | 'nachtruhe' | 'fensterPause' | 'tippen' | 'aufgefuellt';
 
 interface BefRxData {
     basis: string;
@@ -178,6 +183,9 @@ export default class ZuhauseBefeuchter extends (window.visRxWidget as typeof Vis
             // the first answer is still missing: no warning yet
             empfangSteckdose: this.ack(this.id('empfangSteckdose')) !== false,
             empfangSensor: this.ack(this.id('empfangSensor')) !== false,
+            tankLeer: this.ack(this.id('tankLeer')) === true,
+            tankSeit: this.num(this.id('tankSeit')) ?? 0,
+            tankPruefung: this.ack(this.id('tankPruefung')) === true,
         };
     }
 
@@ -215,8 +223,9 @@ export default class ZuhauseBefeuchter extends (window.visRxWidget as typeof Vis
     }
 
     private tap(): void {
-        if (this.state.zhWait.length || !this.status().empfangSteckdose) {
-            return; // the last wish still runs, or the plug cannot switch
+        const s = this.status();
+        if (this.state.zhWait.length || !s.empfangSteckdose || s.tankLeer) {
+            return; // the last wish still runs, the plug cannot switch, or there is no water
         }
         this.wish('tippen', true);
     }
@@ -273,19 +282,30 @@ export default class ZuhauseBefeuchter extends (window.visRxWidget as typeof Vis
             ? 'Steckdose: kein Empfang'
             : !s.empfangSensor
               ? 'Thermometer: keine Daten'
-              : `${name}: ${s.laeuft ? 'läuft' : 'aus'}`;
+              : s.tankLeer
+                ? 'Wassertank leer'
+                : `${name}: ${s.laeuft ? 'läuft' : 'aus'}`;
 
         return (
             <Scaled base={TILE_BASE}>
                 {scale => (
                     <>
                         <Tile
-                            look={s.laeuft ? 'switch-on' : 'switch-off'}
+                            look={s.tankLeer ? 'warn' : s.laeuft ? 'switch-on' : 'switch-off'}
                             label={name}
                             sub={zeile}
-                            ariaLabel={`${name}: ${s.laeuft ? 'läuft' : 'aus'}, ${zeile}`}
+                            ariaLabel={
+                                s.tankLeer
+                                    ? `${name}: Wassertank leer`
+                                    : `${name}: ${s.laeuft ? 'läuft' : 'aus'}, ${zeile}`
+                            }
                             title={title}
-                            icon={<BefeuchterBild on={s.laeuft} />}
+                            icon={
+                                <BefeuchterBild
+                                    on={s.laeuft}
+                                    leer={s.tankLeer}
+                                />
+                            }
                             overlay={
                                 this.state.zhPress ? (
                                     <span
@@ -330,6 +350,7 @@ export default class ZuhauseBefeuchter extends (window.visRxWidget as typeof Vis
                                 onZiel={z => this.wish('ziel', z)}
                                 onNachtruhe={an => this.wish('nachtruhe', an)}
                                 onFensterPause={an => this.wish('fensterPause', an)}
+                                onAufgefuellt={() => this.wish('aufgefuellt', true)}
                                 onClose={this.closePopup}
                             />
                         ) : null}

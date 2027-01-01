@@ -17,6 +17,12 @@ export interface BefStatus {
     grund: string;
     empfangSteckdose: boolean;
     empfangSensor: boolean;
+    /** the device stands still although the plug is on: no water */
+    tankLeer: boolean;
+    /** empty since (ms), 0 = not empty */
+    tankSeit: number;
+    /** the script checks after "Ist aufgefüllt" */
+    tankPruefung: boolean;
 }
 
 export const LAUFZEIT_MAX = 8 * 60;
@@ -59,6 +65,9 @@ export function restMin(timerBis: number, now: number): number {
 
 /** second line of the tile (Sven 20.12.: always the humidity with comma; run time short; "Auto · …") */
 export function kachelZeile(s: BefStatus, now: number): string {
+    if (s.tankLeer) {
+        return 'Tank leer';
+    }
     const rh = `${fmtRh(s.rh)} %`;
     if (s.modus === 'auto') {
         return `Auto · ${rh}`;
@@ -85,6 +94,20 @@ const hm = (ms: number): string => {
     const d = new Date(ms);
     return `${String(d.getHours()).padStart(2, '0')}:${String(d.getMinutes()).padStart(2, '0')}`;
 };
+
+/** line below "Wassertank leer" in the popup; the day is named when it is not today */
+export function tankText(s: BefStatus, now: number): string {
+    if (s.tankPruefung) {
+        return 'Wird geprüft …';
+    }
+    if (!s.tankSeit) {
+        return 'Bitte Wasser nachfüllen';
+    }
+    const d = new Date(s.tankSeit);
+    const heute = d.toDateString() === new Date(now).toDateString();
+    const tag = heute ? '' : `${String(d.getDate()).padStart(2, '0')}.${String(d.getMonth() + 1).padStart(2, '0')}., `;
+    return `seit ${tag}${hm(s.tankSeit)} Uhr · bitte Wasser nachfüllen`;
+}
 
 /** status box in the popup */
 export function statusText(s: BefStatus, now: number): string {
