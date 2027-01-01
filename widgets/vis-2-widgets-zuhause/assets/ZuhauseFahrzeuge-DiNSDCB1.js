@@ -8,7 +8,7 @@ import{a as e,i as t,l as n,o as r}from"./mf-CwpNcoq7.js";import{_ as i,a,b as o
 .zf-kopf .r.warn{color:var(--warn-fg,#ffb3b3);font-weight:600}
 .zf-autos{display:grid;gap:10px;margin-top:10px}
 .zf-auto{position:relative;border-radius:12px;padding:8px 10px 9px;background:#2f2f34;border:1px solid var(--border,#36363b);overflow:hidden;min-width:0;text-align:left;font:inherit;color:inherit;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
-button.zf-auto{cursor:pointer;transition:transform .15s}
+button.zf-auto{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start;cursor:pointer;transition:transform .15s}
 button.zf-auto:active{transform:scale(.97)}
 .zf-auto:focus-visible,.zf-wb button:focus-visible{outline:2px solid var(--sw-on,#f2c14e);outline-offset:2px}
 .zf-name{white-space:nowrap;font-size:10px;color:var(--text-2,#a3a19a);text-transform:uppercase;letter-spacing:.08em;display:flex;align-items:center;gap:5px;height:18px}
@@ -34,7 +34,6 @@ button.zf-auto:active{transform:scale(.97)}
 .zf-wm .z{display:flex;justify-content:space-between;margin-top:6px}
 .zf-wm .z div{font-size:10px;color:var(--text-2,#a3a19a)}
 .zf-wm .z b{display:block;font-family:${o.numbers};font-weight:600;font-size:17px;color:var(--text-2,#a3a19a)}
-button.zf-wmk{display:flex;flex-direction:column;align-items:stretch;justify-content:flex-start}
 .zf-wmk.niedrig{border-color:#8f7330}
 .zf-wmk.niedrig .zf-wert>span{color:#ffd98a}
 .zf-wmk.leer{border-color:var(--warn-bd,#e5484d)}
