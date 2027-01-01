@@ -60,12 +60,15 @@ export function asTileType(typ: unknown): TileType {
     return TILE_TYPES.includes(typ as TileType) ? (typ as TileType) : 'schalter';
 }
 
-/** Warning for "status-warnung": the value equals warnBei (post: true = post there, window: false = open) */
-export function isWarning(typ: TileType, on: boolean, warnBei: boolean): boolean {
-    return typ === 'status-warnung' && on === warnBei;
+/**
+ * Warning for "status-warnung": the value equals warnBei (post: true = post there, window: false = open).
+ * Without a value (page still loading, data point missing) nothing is known, so no warning.
+ */
+export function isWarning(typ: TileType, on: boolean, warnBei: boolean, known = true): boolean {
+    return known && typ === 'status-warnung' && on === warnBei;
 }
 
-export function tileLook(typ: TileType, on: boolean, warnBei: boolean): TileLook {
+export function tileLook(typ: TileType, on: boolean, warnBei: boolean, known = true): TileLook {
     switch (typ) {
         case 'schalter':
         case 'schalter-pin':
@@ -75,6 +78,9 @@ export function tileLook(typ: TileType, on: boolean, warnBei: boolean): TileLook
         case 'status':
             return on ? 'status-on' : 'status-off';
         case 'status-warnung':
+            if (!known) {
+                return 'status-off';
+            }
             if (isWarning(typ, on, warnBei)) {
                 return 'warn';
             }

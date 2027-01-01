@@ -514,6 +514,12 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         return matchesValue(val, this.state.rxData.anWerte) ?? isOn(val);
     }
 
+    /** false while the page is loading or when the data point has no value */
+    private get known(): boolean {
+        const raw = this.raw(this.state.rxData.oid, 'val');
+        return raw !== undefined && raw !== null;
+    }
+
     // ---------------------------------------------------------------- actions
 
     private write(value: boolean): void {
@@ -577,7 +583,9 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         const seite = d.sprungSeite || '';
         if (seite) {
             // own tab: its own data point when set (the tile may also warn for the other tab), else the tile warning
-            const eigen = d.oidSprungEigen ? isOn(this.val(d.oidSprungEigen)) : isWarning(typ, this.on, !!d.warnBei);
+            const eigen = d.oidSprungEigen
+                ? isOn(this.val(d.oidSprungEigen))
+                : isWarning(typ, this.on, !!d.warnBei, this.known);
             const alt = !!d.oidSprungAlt && isOn(this.val(d.oidSprungAlt));
             wuenscheSeite({ start: seite, nach: sprungSeite(eigen, alt, seite, d.sprungSeiteAlt || '') });
         }
@@ -678,7 +686,11 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
     /** warning only because of tilted windows */
     private get gekippt(): boolean {
         const d = this.state.rxData;
-        return isWarning(asTileType(d.typ), this.on, !!d.warnBei) && !!d.oidGekippt && isOn(this.val(d.oidGekippt));
+        return (
+            isWarning(asTileType(d.typ), this.on, !!d.warnBei, this.known) &&
+            !!d.oidGekippt &&
+            isOn(this.val(d.oidGekippt))
+        );
     }
 
     private renderIcon(animate: boolean, garageAnimate: boolean): React.JSX.Element {
@@ -689,7 +701,7 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
             return (
                 <KreisRing
                     kreise={kreise}
-                    on={isActive(tileLook(asTileType(d.typ), this.on, !!d.warnBei))}
+                    on={isActive(tileLook(asTileType(d.typ), this.on, !!d.warnBei, this.known))}
                     pending={this.state.zhPending || kreiseLaufen(kreise)}
                     animate={garageAnimate}
                 />
@@ -712,7 +724,7 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
         }
         const auto = d.iconAuto !== false;
         if (auto && name === 'fenster') {
-            const warn = isWarning(asTileType(d.typ), this.on, !!d.warnBei);
+            const warn = isWarning(asTileType(d.typ), this.on, !!d.warnBei, this.known);
             return (
                 <FensterBild
                     zustand={this.gekippt ? 'gekippt' : warn ? 'offen' : 'zu'}
@@ -745,10 +757,10 @@ export default class ZuhauseKachel extends (window.visRxWidget as typeof VisRxWi
             hasDiag(d.geraeteklasse || 'geraet', 'empfang') &&
             !!d.oidEmpfang &&
             noReception(this.val(d.oidEmpfang), Number(d.empfangGrenze) || 0);
-        const reported = tileLook(typ, on, warnBei);
+        const reported = tileLook(typ, on, warnBei, this.known);
         // without reception "all fine" proves nothing: grey instead of green, warnings stay
         const look = silent && reported === 'status-on' ? 'status-off' : reported;
-        const warn = isWarning(typ, on, warnBei);
+        const warn = isWarning(typ, on, warnBei, this.known);
         const levelClass = motionClass(d.animationStufe, d.nachtAus, new Date(this.state.zhNow));
         const motion = motionAllowed(levelClass) && d.animation !== 'keine';
         const klasse = d.geraeteklasse || 'geraet';

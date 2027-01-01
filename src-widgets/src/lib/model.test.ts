@@ -12,6 +12,7 @@ import {
     headTime,
     hinweisText,
     isActive,
+    isWarning,
     isOn,
     matchesValue,
     isStale,
@@ -93,6 +94,12 @@ describe('tile types (hand-over section 4)', () => {
         assert.equal(tileLook('status-warnung', true, true), 'warn');
         assert.equal(tileLook('status-warnung', false, true), 'status-off');
         assert.equal(tapAction('status-warnung', false), 'none');
+    });
+    it('status-warnung without a value yet: grey, no warning', () => {
+        assert.equal(tileLook('status-warnung', false, false, false), 'status-off');
+        assert.equal(tileLook('status-warnung', false, true, false), 'status-off');
+        assert.equal(isWarning('status-warnung', false, false, false), false);
+        assert.equal(isWarning('status-warnung', false, false), true);
     });
     it('only active or warning tiles animate', () => {
         assert.equal(isActive('switch-off'), false);
